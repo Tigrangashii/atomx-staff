@@ -4,6 +4,8 @@ type EmailInput = {
   emailType: string;
   recipient: string;
   leaveRequestId?: string | null;
+  dedupeKey?: string;
+  hrEventId?: string;
   subject: string;
   htmlContent: string;
 };
@@ -44,9 +46,11 @@ export async function sendBrevoEmail(event: any, input: EmailInput) {
       auth: { autoRefreshToken: false, persistSession: false },
     },
   );
-  const dedupeKey = input.leaveRequestId
-    ? `${input.emailType}:${input.leaveRequestId}:${recipient}`
-    : null;
+  const dedupeKey =
+    input.dedupeKey ||
+    (input.leaveRequestId
+      ? `${input.emailType}:${input.leaveRequestId}:${recipient}`
+      : null);
   let logId: string | null = null;
 
   if (dedupeKey) {
@@ -90,6 +94,9 @@ export async function sendBrevoEmail(event: any, input: EmailInput) {
           leave_request_id: input.leaveRequestId,
           status: "pending",
           dedupe_key: dedupeKey,
+          ...(input.hrEventId
+            ? { hr_event_id: input.hrEventId, subject: input.subject }
+            : {}),
         })
         .select("id")
         .maybeSingle();
@@ -127,6 +134,8 @@ export async function sendBrevoEmail(event: any, input: EmailInput) {
         "https://api.brevo.com/v3/smtp/email",
         {
           method: "POST",
+          timeout: 10_000,
+          retry: 0,
           headers: {
             accept: "application/json",
             "api-key": String(config.brevoApiKey),
