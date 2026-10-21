@@ -1,17 +1,5 @@
 import { serverSupabaseClient, serverSupabaseUser } from "#supabase/server";
-import { createClient } from "@supabase/supabase-js";
-import {
-  escapeHtml,
-  renderAtomxEmail,
-  sendBrevoEmail,
-} from "../../utils/brevo";
-
-const leaveLabels: Record<string, string> = {
-  annual: "Pushim vjetor",
-  sick: "Pushim mjekësor",
-  unpaid: "Pa pagesë",
-  other: "Tjetër",
-};
+import { hrActor, scheduleHrEmails } from "../../utils/hr";
 
 export default defineEventHandler(async (event) => {
   const authUser = await serverSupabaseUser(event);
@@ -31,7 +19,7 @@ export default defineEventHandler(async (event) => {
     (part) => part.name === "medicalCertificate" && part.filename,
   );
   const body = fields as {
-    leaveType: string;
+    leaveType: "annual" | "sick" | "unpaid" | "other";
     startDate: string;
     endDate: string;
     email?: string;
@@ -63,92 +51,81 @@ export default defineEventHandler(async (event) => {
       statusMessage: profileError?.message || "Profili nuk u gjet.",
     });
 
-  const { data: request, error } = await supabase
+  const { admin: workflowAdmin, actor } = await hrActor(event);
+  if (
+    !["annual", "sick", "unpaid", "other"].includes(body.leaveType) ||
+    !body.reason?.trim() ||
+    body.endDate <= body.startDate
+  )
+    throw createError({
+      statusCode: 400,
+      message: "Plotëso llojin, arsyen dhe datën e kthimit pas fillimit.",
+    });
+  const { data: overlap, error: overlapError } = await workflowAdmin
+    .from("leave_requests")
+    .select("id")
+    .eq("employee_id", actor.id)
+    .eq("status", "approved")
+    .lt("start_date", body.endDate)
+    .gt("end_date", body.startDate)
+    .limit(1);
+  if (overlapError)
+    throw createError({
+      statusCode: 400,
+      message: "Periudha nuk mund të verifikohet.",
+    });
+  if (overlap?.length)
+    throw createError({
+      statusCode: 409,
+      message: "Ke tashmë pushim të aprovuar në këtë periudhë.",
+    });
+  const requestId = crypto.randomUUID();
+  let path: string | null = null;
+  if (certificate?.data?.length) {
+    const b = certificate.data;
+    const mime =
+      b.subarray(0, 5).toString() === "%PDF-"
+        ? "application/pdf"
+        : b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff
+          ? "image/jpeg"
+          : b
+                .subarray(0, 8)
+                .equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+            ? "image/png"
+            : null;
+    if (!mime || b.length > 10 * 1024 * 1024)
+      throw createError({
+        statusCode: 400,
+        message: "Dëshmia duhet të jetë PDF, JPG ose PNG deri në 10MB.",
+      });
+    path = `${requestId}/${(certificate.filename || "certificate").replace(/[^a-zA-Z0-9._-]/g, "-")}`;
+    const { error: uploadError } = await workflowAdmin.storage
+      .from("medical-certificates")
+      .upload(path, b, { contentType: mime, upsert: false });
+    if (uploadError)
+      throw createError({
+        statusCode: 400,
+        message: "Dëshmia nuk u ngarkua.",
+      });
+  }
+  const { error: insertError } = await workflowAdmin
     .from("leave_requests")
     .insert({
-      employee_id: authUser.sub,
+      id: requestId,
+      employee_id: actor.id,
       email: body.email || profile.email || authUser.email,
       phone: body.phone || profile.phone || null,
       leave_type: body.leaveType,
       start_date: body.startDate,
       end_date: body.endDate,
-      reason: body.reason || null,
-    })
-    .select("id")
-    .single();
-  if (error || !request)
-    throw createError({
-      statusCode: 400,
-      statusMessage: error?.message || "Kërkesa nuk u ruajt.",
+      reason: body.reason.trim(),
+      medical_certificate_path: path,
     });
-
-  const config = useRuntimeConfig(event);
-  const admin = createClient(
-    String(config.public.supabase.url),
-    String(config.supabaseServiceRoleKey),
-    { auth: { autoRefreshToken: false, persistSession: false } },
-  );
-  if (certificate?.data?.length) {
-    const safeName = (certificate.filename || "certificate").replace(
-      /[^a-zA-Z0-9._-]/g,
-      "-",
-    );
-    const certificatePath = `${request.id}/${safeName}`;
-    const { error: uploadError } = await admin.storage
-      .from("medical-certificates")
-      .upload(certificatePath, certificate.data, {
-        contentType: certificate.type || "application/octet-stream",
-        upsert: false,
-      });
-    if (uploadError) {
-      await admin.from("leave_requests").delete().eq("id", request.id);
-      throw createError({
-        statusCode: 400,
-        statusMessage: uploadError.message,
-      });
-    }
-    const { error: pathError } = await admin
-      .from("leave_requests")
-      .update({ medical_certificate_path: certificatePath })
-      .eq("id", request.id);
-    if (pathError) {
-      await admin.storage
-        .from("medical-certificates")
-        .remove([certificatePath]);
-      await admin.from("leave_requests").delete().eq("id", request.id);
-      throw createError({ statusCode: 400, statusMessage: pathError.message });
-    }
+  if (insertError) {
+    if (path)
+      await workflowAdmin.storage.from("medical-certificates").remove([path]);
+    throw createError({ statusCode: 400, message: insertError.message });
   }
-  const { data: reviewers } = await admin
-    .from("profiles")
-    .select("id, email")
-    .in("role", ["owner", "manager"])
-    .eq("is_active", true)
-    .not("email", "is", null);
-  const name = profile.full_name || authUser.email || "Punëtori";
-  const subject = "Kërkesë e re për pushim";
-  const htmlContent = renderAtomxEmail({
-    eyebrow: "Kërkesë për shqyrtim",
-    title: "Kërkesë e re për pushim",
-    intro: `${name} ka dërguar një kërkesë të re për pushim.`,
-    content: `<div style="padding:20px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:14px;font-size:15px;line-height:2;"><strong>Lloji:</strong> ${escapeHtml(leaveLabels[body.leaveType] || body.leaveType)}<br><strong>Periudha:</strong> ${escapeHtml(body.startDate)} – ${escapeHtml(body.endDate)}<br><strong>Arsyeja:</strong> ${escapeHtml(body.reason || "Pa arsye")}</div><p style="margin:24px 0 0;color:#64748b;font-size:13px;">Hape AtomX Staff për ta shqyrtuar kërkesën.</p>`,
-  });
-
-  for (const reviewer of reviewers || []) {
-    await admin.from("notifications").insert({
-      user_id: reviewer.id,
-      title: subject,
-      message: `${name} ka kërkuar pushim nga ${body.startDate} deri më ${body.endDate}.`,
-    });
-    if (reviewer.email)
-      await sendBrevoEmail(event, {
-        emailType: "leave_request",
-        recipient: reviewer.email,
-        leaveRequestId: request.id,
-        subject,
-        htmlContent,
-      });
-  }
-
-  return { success: true, id: request.id };
+  await scheduleHrEmails(event, { kind: "leave", sourceId: requestId });
+  return { success: true, id: requestId };
 });

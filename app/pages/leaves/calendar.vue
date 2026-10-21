@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { readAllRows } from "~~/shared/utils/read-all-rows";
 import FullCalendar from "@fullcalendar/vue3";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
@@ -134,54 +135,71 @@ const calendarOptions = computed<CalendarOptions>(() => ({
   buttonText: { today: "Sot", month: "Muaj" },
 }));
 
+let loadVersion = 0;
+onBeforeUnmount(() => {
+  ++loadVersion;
+});
 async function load() {
-  const { data: authData } = await supabase.auth.getUser();
-  const authUser = authData.user;
-  if (!authUser?.id) return;
+  const version = ++loadVersion;
   loading.value = true;
   errorMessage.value = "";
   try {
-    const { data: profile, error: profileError } = await supabase
-      .from("profiles")
-      .select("role, full_name")
-      .eq("id", authUser.id)
-      .maybeSingle();
-    if (profileError) throw profileError;
-    role.value = (profile?.role || "user") as Role;
-
-    const { data, error } = await supabase
-      .from("leave_requests")
-      .select(
-        "id, employee_id, leave_type, start_date, end_date, reason, rejection_reason, status, employee:profiles!leave_requests_employee_id_fkey(full_name)",
-      )
-      .order("start_date", { ascending: true });
-    if (error) throw error;
-    requests.value = (data || []) as LeaveRequest[];
-
-    if (role.value === "owner" || role.value === "manager") {
-      const { data: employeeData, error: employeeError } = await supabase
-        .from("profiles")
-        .select("id, full_name")
-        .eq("is_active", true)
-        .order("full_name");
-      if (employeeError) throw employeeError;
-      employees.value = (employeeData || []) as Employee[];
-    } else {
-      employees.value = profile
-        ? [{ id: authUser.id, full_name: profile.full_name }]
-        : [];
-    }
-
-    const { data: holidayData, error: holidayError } = await supabase
-      .from("official_holidays")
-      .select("id, name, holiday_date")
-      .order("holiday_date", { ascending: true });
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData.user?.id)
+      throw new Error("Sesioni ka skaduar. Kyçu përsëri.");
+    const authUser = authData.user;
+    const [profileAndEmployees, leaveRows, holidayResult] = await Promise.all([
+      (async () => {
+        const { data: profile, error: profileError } = await supabase
+          .from("profiles")
+          .select("role, full_name")
+          .eq("id", authUser.id)
+          .maybeSingle();
+        if (profileError) throw profileError;
+        const staffRole = (profile?.role || "user") as Role;
+        const employeeRows =
+          staffRole === "owner" || staffRole === "manager"
+            ? await readAllRows<Employee>((from, to) =>
+                supabase
+                  .from("profiles")
+                  .select("id, full_name")
+                  .eq("is_active", true)
+                  .order("full_name")
+                  .order("id")
+                  .range(from, to),
+              )
+            : profile
+              ? [{ id: authUser.id, full_name: profile.full_name }]
+              : [];
+        return { role: staffRole, employees: employeeRows };
+      })(),
+      readAllRows<LeaveRequest>((from, to) =>
+        supabase
+          .from("leave_requests")
+          .select(
+            "id, employee_id, leave_type, start_date, end_date, reason, rejection_reason, status, employee:profiles!leave_requests_employee_id_fkey(full_name)",
+          )
+          .order("start_date", { ascending: true })
+          .order("id")
+          .range(from, to),
+      ),
+      supabase
+        .from("official_holidays")
+        .select("id, name, holiday_date")
+        .order("holiday_date", { ascending: true }),
+    ]);
+    if (version !== loadVersion) return;
+    const { data: holidayData, error: holidayError } = holidayResult;
     if (holidayError && holidayError.code !== "42P01") throw holidayError;
+    role.value = profileAndEmployees.role;
+    employees.value = profileAndEmployees.employees;
+    requests.value = leaveRows;
     holidays.value = (holidayData || []) as OfficialHoliday[];
   } catch (error: any) {
-    errorMessage.value = error?.message || "Kalendari nuk u ngarkua.";
+    if (version === loadVersion)
+      errorMessage.value = error?.message || "Kalendari nuk u ngarkua.";
   } finally {
-    loading.value = false;
+    if (version === loadVersion) loading.value = false;
   }
 }
 
@@ -270,22 +288,15 @@ onMounted(load);
 
 <template>
   <section class="relative space-y-6">
-    <div v-if="role !== 'user'" class="absolute right-0 top-12 z-10">
-      <UButton
-        label="Lista e festave zyrtare"
-        icon="i-lucide-list"
-        color="neutral"
-        variant="soft"
-        @click="holidayListModalOpen = true"
-      />
-    </div>
-    <div v-if="role !== 'user'" class="absolute right-0 top-0 z-10">
-      <UButton
-        label="Shto festë zyrtare"
-        icon="i-lucide-plus"
-        @click="openHolidayModal"
-      />
-    </div>
+    <UButton
+      to="/leaves"
+      icon="i-lucide-arrow-left"
+      aria-label="Kthehu te pushimet"
+      title="Kthehu te pushimet"
+      color="neutral"
+      variant="outline"
+      class="size-9 cursor-pointer justify-center rounded-lg"
+    />
     <div class="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div>
         <p class="eyebrow">Menaxhimi</p>
@@ -294,13 +305,20 @@ onMounted(load);
         </h2>
         <p class="muted">Shiko pushimet sipas datës, punëtorit dhe statusit.</p>
       </div>
-      <UButton
-        to="/leaves"
-        label="Lista e kërkesave"
-        icon="i-lucide-list"
-        color="neutral"
-        variant="soft"
-      />
+      <div v-if="role !== 'user'" class="flex flex-wrap gap-2">
+        <UButton
+          label="Lista e festave zyrtare"
+          icon="i-lucide-list"
+          color="neutral"
+          variant="soft"
+          @click="holidayListModalOpen = true"
+        />
+        <UButton
+          label="Shto festë zyrtare"
+          icon="i-lucide-plus"
+          @click="openHolidayModal"
+        />
+      </div>
     </div>
     <UAlert
       v-if="errorMessage"
@@ -512,9 +530,3 @@ onMounted(load);
     </UModal>
   </section>
 </template>
-
-<style scoped>
-:deep(a[href="/leaves"]) {
-  display: none;
-}
-</style>
