@@ -23,7 +23,7 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
 
   if (to.path === "/projects" || to.path.startsWith("/projects/")) {
-    if (role === "owner") return;
+    if (role === "owner" || role === "manager") return;
 
     let query = supabase
       .from("project_assignments")

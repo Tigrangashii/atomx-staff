@@ -350,11 +350,15 @@ async function createFolder() {
   const name = folderName.value.trim();
   if (!name) return;
   const { data: auth } = await supabase.auth.getUser();
+  if (!auth.user) {
+    errorMessage.value = "Kyçu përsëri.";
+    return;
+  }
   const { error } = await supabase.from("project_folders").insert({
     project_id: projectId,
     parent_folder_id: currentFolder.value?.id || null,
     name,
-    created_by: auth.user?.id,
+    created_by: auth.user.id,
   });
   if (error) errorMessage.value = error.message;
   else {
@@ -413,6 +417,12 @@ async function handleFileChange(event: Event) {
   if (upload.error) errorMessage.value = upload.error.message;
   else {
     const { data: auth } = await supabase.auth.getUser();
+    if (!auth.user) {
+      await supabase.storage.from("project-files").remove([path]);
+      uploading.value = false;
+      errorMessage.value = "Kyçu përsëri.";
+      return;
+    }
     const result = await supabase.from("project_files").insert({
       project_id: projectId,
       folder_id: currentFolder.value?.id || null,
@@ -420,7 +430,7 @@ async function handleFileChange(event: Event) {
       storage_path: path,
       mime_type: file.type || null,
       file_size: file.size,
-      uploaded_by: auth.user?.id,
+      uploaded_by: auth.user.id,
     });
     if (result.error) {
       errorMessage.value = result.error.message;
