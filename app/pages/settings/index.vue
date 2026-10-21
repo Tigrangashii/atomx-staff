@@ -7,6 +7,7 @@ type Profile = {
   role: Role;
   position: string | null;
   phone: string | null;
+  avatar_url: string | null;
 };
 type CompanyDocument = {
   id: string;
@@ -74,7 +75,7 @@ async function load() {
   ] = await Promise.all([
     supabase
       .from("profiles")
-      .select("id, full_name, email, role, position, phone")
+      .select("id, full_name, email, role, position, phone, avatar_url")
       .eq("id", authData.user.id)
       .maybeSingle(),
     supabase
@@ -298,6 +299,23 @@ onMounted(load);
           </p></template
         >
         <form class="space-y-4" @submit.prevent="saveProfile">
+          <div
+            class="flex items-center gap-4 rounded-xl border border-default p-4"
+          >
+            <HrAvatar
+              :name="profile?.full_name || 'Profili'"
+              :employee-id="profile?.id"
+              :photo="profile?.avatar_url"
+              :size="80"
+            />
+            <div>
+              <p class="font-medium text-highlighted">Fotografia e profilit</p>
+              <p class="mt-1 text-sm text-muted">
+                Nuk ka mundësi të ndryshosh foton e profilit. Ajo
+                mund të ndryshohet nga paneli i menaxhimit të stafit.
+              </p>
+            </div>
+          </div>
           <UFormField label="Emri i plotë" required
             ><UInput v-model="profileForm.fullName" class="w-full"
           /></UFormField>

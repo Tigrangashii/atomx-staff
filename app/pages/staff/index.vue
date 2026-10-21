@@ -1,4 +1,9 @@
 <script setup lang="ts">
+import { readAllRows } from "~~/shared/utils/read-all-rows";
+import {
+  staffPhotoMaxBytes,
+  staffPhotoSource,
+} from "~~/shared/utils/staff-photo";
 type StaffMember = {
   id: string;
   full_name: string;
@@ -9,6 +14,7 @@ type StaffMember = {
   contract_date: string | null;
   annual_leave_days: number;
   is_active: boolean;
+  avatar_url: string | null;
 };
 
 definePageMeta({ middleware: ["auth", "permissions"] });
@@ -28,6 +34,32 @@ const deleting = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
 const searchTerm = ref("");
+const statusFilter = ref("all");
+const roleFilter = ref("all");
+const selectedPhoto = ref<File | null>(null);
+const photoPreview = ref("");
+function clearPhoto() {
+  selectedPhoto.value = null;
+  if (photoPreview.value.startsWith("blob:"))
+    URL.revokeObjectURL(photoPreview.value);
+  photoPreview.value = "";
+}
+function choosePhoto(event: Event) {
+  const input = event.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) return;
+  if (
+    !["image/jpeg", "image/png", "image/webp"].includes(file.type) ||
+    file.size > staffPhotoMaxBytes
+  ) {
+    errorMessage.value = "Zgjidh fotografi JPG, PNG ose WebP, deri në 2MB.";
+    input.value = "";
+    return;
+  }
+  clearPhoto();
+  selectedPhoto.value = file;
+  photoPreview.value = URL.createObjectURL(file);
+}
 
 const form = reactive({
   fullName: "",
@@ -40,48 +72,79 @@ const form = reactive({
 });
 
 const roles = [
-  { label: "Përdorues", value: "user" },
-  { label: "Menaxher", value: "manager" },
-  { label: "Pronar", value: "owner" },
+  { label: "Punëtor", value: "user" },
+  { label: "HR", value: "manager" },
+  { label: "Drejtor", value: "owner" },
 ];
 
 const filteredStaff = computed(() => {
-  const search = searchTerm.value.trim().toLocaleLowerCase();
-  if (!search) return staff.value;
-  return staff.value.filter((member) =>
-    member.full_name.toLocaleLowerCase().includes(search),
+  const search = searchTerm.value.trim().toLocaleLowerCase("sq-AL");
+  return staff.value.filter(
+    (member) =>
+      (statusFilter.value === "all" ||
+        member.is_active === (statusFilter.value === "active")) &&
+      (roleFilter.value === "all" || member.role === roleFilter.value) &&
+      (!search ||
+        [member.full_name, member.email, member.position]
+          .filter(Boolean)
+          .join(" ")
+          .toLocaleLowerCase("sq-AL")
+          .includes(search)),
   );
 });
+const hasFilters = computed(
+  () =>
+    Boolean(searchTerm.value.trim()) ||
+    statusFilter.value !== "all" ||
+    roleFilter.value !== "all",
+);
+const { page, pageRows } = useHrPagination(filteredStaff);
+function clearFilters() {
+  searchTerm.value = "";
+  statusFilter.value = "all";
+  roleFilter.value = "all";
+}
 
+let loadVersion = 0;
+onBeforeUnmount(() => {
+  ++loadVersion;
+  clearPhoto();
+});
 async function loadStaff() {
+  const version = ++loadVersion;
   loading.value = true;
-  const { data: authData } = await supabase.auth.getUser();
-  if (authData.user?.id) {
+  errorMessage.value = "";
+  try {
+    const [{ data: authData, error: authError }, rows] = await Promise.all([
+      supabase.auth.getUser(),
+      readAllRows<StaffMember>((from, to) =>
+        supabase
+          .from("profiles")
+          .select(
+            "id, full_name, email, role, position, phone, contract_date, annual_leave_days, is_active, avatar_url",
+          )
+          .order("full_name")
+          .order("id")
+          .range(from, to),
+      ),
+    ]);
+    if (version !== loadVersion) return;
+    if (authError || !authData.user?.id)
+      throw new Error("Sesioni ka skaduar. Kyçu përsëri.");
     currentUserId.value = authData.user.id;
-    const { data: currentProfile } = await supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", authData.user.id)
-      .maybeSingle();
-    role.value = currentProfile?.role || "user";
+    staff.value = rows;
+    role.value =
+      rows.find((member) => member.id === currentUserId.value)?.role || "user";
+  } catch (error: any) {
+    if (version === loadVersion)
+      errorMessage.value = error.message || "Stafi nuk u ngarkua.";
+  } finally {
+    if (version === loadVersion) loading.value = false;
   }
-  const { data, error } = await supabase
-    .from("profiles")
-    .select(
-      "id, full_name, email, role, position, phone, contract_date, annual_leave_days, is_active",
-    )
-    .order("full_name");
-
-  if (error) errorMessage.value = error.message;
-  staff.value = (data || []) as StaffMember[];
-  const currentMember = staff.value.find(
-    (member) => member.id === currentUserId.value,
-  );
-  if (currentMember) role.value = currentMember.role;
-  loading.value = false;
 }
 
 function openCreateModal() {
+  clearPhoto();
   editingId.value = null;
   Object.assign(form, {
     fullName: "",
@@ -97,6 +160,8 @@ function openCreateModal() {
 }
 
 function openEditModal(member: StaffMember) {
+  clearPhoto();
+  photoPreview.value = staffPhotoSource(member.id, member.avatar_url) || "";
   editingId.value = member.id;
   Object.assign(form, {
     fullName: member.full_name,
@@ -112,6 +177,7 @@ function openEditModal(member: StaffMember) {
 }
 
 async function inviteStaff() {
+  if (saving.value) return;
   errorMessage.value = "";
   successMessage.value = "";
 
@@ -121,7 +187,9 @@ async function inviteStaff() {
   }
 
   saving.value = true;
+  const wasEditing = Boolean(editingId.value);
   try {
+    let memberId = editingId.value;
     if (editingId.value) {
       const { error } = await supabase
         .from("profiles")
@@ -139,10 +207,33 @@ async function inviteStaff() {
         .eq("id", editingId.value);
       if (error) throw error;
     } else {
-      await $fetch("/api/staff/invite", { method: "POST", body: form });
+      const result = await $fetch<{ userId: string }>("/api/staff/invite", {
+        method: "POST",
+        body: form,
+      });
+      memberId = result.userId;
+      // If photo upload fails, retry only the edit/photo, never send another invitation.
+      editingId.value = memberId;
     }
+    if (selectedPhoto.value && memberId) {
+      const payload = new FormData();
+      payload.append("photo", selectedPhoto.value);
+      try {
+        await $fetch(`/api/staff/${memberId}/photo`, {
+          method: "POST",
+          body: payload,
+        });
+      } catch (photoError: any) {
+        errorMessage.value = `Të dhënat e stafit u ruajtën, por fotografia jo. ${photoError?.data?.message || "Provo përsëri me Ruaj ndryshimet."}`;
+        await loadStaff();
+        // loadStaff clears its error; retain the partial-success warning in this modal.
+        errorMessage.value = `Të dhënat e stafit u ruajtën, por fotografia jo. ${photoError?.data?.message || "Provo përsëri me Ruaj ndryshimet."}`;
+        return;
+      }
+    }
+    clearPhoto();
     modalOpen.value = false;
-    successMessage.value = editingId.value
+    successMessage.value = wasEditing
       ? "Të dhënat u përditësuan me sukses."
       : "Ftesa u dërgua me sukses.";
     await loadStaff();
@@ -183,30 +274,45 @@ async function confirmDeleteStaff() {
 }
 
 function roleLabel(role: StaffMember["role"]) {
-  return { owner: "Pronar", manager: "Menaxher", user: "Përdorues" }[role];
+  return { owner: "Drejtor", manager: "HR", user: "Punëtor" }[role];
+}
+function staffActions(member: StaffMember) {
+  return [
+    {
+      label: "Edito të dhënat",
+      icon: "i-lucide-pencil",
+      onSelect: () => openEditModal(member),
+    },
+    ...(canDelete(member)
+      ? [
+          {
+            label: "Fshi anëtarin",
+            icon: "i-lucide-trash-2",
+            color: "error" as const,
+            onSelect: () => deleteStaff(member),
+          },
+        ]
+      : []),
+  ];
 }
 
 onMounted(loadStaff);
 </script>
 
 <template>
-  <section class="space-y-6">
-    <div
-      class="flex flex-col justify-between gap-4 sm:flex-row sm:items-center"
+  <section class="hr-page staff-page space-y-5">
+    <HrPageHeader
+      title="Stafi"
+      description="Anëtarët e ekipit, rolet dhe të dhënat e punës në një vend."
+      icon="i-lucide-users-round"
     >
-      <div>
-        <h2 class="text-2xl font-semibold text-slate-900">Stafi</h2>
-        <p class="muted">
-          Shto dhe menaxho anëtarët e ekipit të AtomX Solutions.
-        </p>
-      </div>
       <UButton
         label="Shto staf"
         icon="i-lucide-plus"
         class="cursor-pointer"
         @click="openCreateModal"
       />
-    </div>
+    </HrPageHeader>
 
     <UAlert
       v-if="successMessage"
@@ -222,92 +328,208 @@ onMounted(loadStaff);
       :description="errorMessage"
     />
 
-    <UInput
-      v-model="searchTerm"
-      icon="i-lucide-search"
-      placeholder="Kërko staf sipas emrit..."
-      class="w-1/2"
-    />
+    <div
+      class="hr-filter-panel flex flex-wrap items-center gap-3 border border-default bg-default p-3 sm:p-4"
+    >
+      <UInput
+        v-model="searchTerm"
+        icon="i-lucide-search"
+        placeholder="Kërko sipas emrit, email-it ose pozitës..."
+        aria-label="Kërko staf"
+        class="w-full sm:min-w-64 sm:flex-1"
+      />
+      <div class="grid w-full grid-cols-2 gap-3 sm:w-auto">
+        <USelect
+          v-model="roleFilter"
+          :items="[{ label: 'Të gjitha rolet', value: 'all' }, ...roles]"
+          aria-label="Filtro stafin sipas rolit"
+          class="w-full sm:w-44"
+        />
+        <USelect
+          v-model="statusFilter"
+          :items="[
+            { label: 'Të gjitha statuset', value: 'all' },
+            { label: 'Aktiv', value: 'active' },
+            { label: 'Joaktiv', value: 'inactive' },
+          ]"
+          aria-label="Filtro stafin sipas statusit"
+          class="w-full sm:w-44"
+        />
+      </div>
+    </div>
 
-    <UCard>
-      <div v-if="loading" class="space-y-3">
+    <UCard class="hr-card">
+      <template #header>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 class="font-semibold text-highlighted">Anëtarët e ekipit</h3>
+            <p class="mt-1 text-xs text-muted" aria-live="polite">
+              {{
+                loading
+                  ? "Duke ngarkuar stafin..."
+                  : `${filteredStaff.length} anëtarë sipas filtrave të zgjedhur.`
+              }}
+            </p>
+          </div>
+          <UButton
+            v-if="hasFilters"
+            label="Pastro filtrat"
+            icon="i-lucide-filter-x"
+            variant="ghost"
+            color="neutral"
+            size="sm"
+            @click="clearFilters"
+          />
+          <span v-else class="flex items-center gap-2 text-xs text-muted"
+            ><UIcon
+              name="i-lucide-contact-round"
+              class="size-4 text-primary"
+            />AtomX Solutions</span
+          >
+        </div>
+      </template>
+      <div
+        v-if="loading"
+        class="space-y-3"
+        aria-label="Duke ngarkuar stafin"
+        aria-busy="true"
+      >
         <USkeleton v-for="item in 5" :key="item" class="h-12 w-full" />
       </div>
-      <div v-else-if="staff.length === 0" class="py-12 text-center">
-        <p class="font-medium text-slate-900">Nuk ka staf të regjistruar</p>
-        <p class="mt-1 text-sm text-slate-500">
-          Shto anëtarin e parë të ekipit.
-        </p>
+      <div v-else-if="!filteredStaff.length">
+        <HrEmptyState
+          :title="
+            hasFilters
+              ? 'Nuk u gjet asnjë anëtar'
+              : 'Ende pa staf të regjistruar'
+          "
+          :description="
+            hasFilters
+              ? 'Provo një kërkim tjetër ose pastro filtrat e rolit dhe statusit.'
+              : 'Anëtarët e ekipit do të shfaqen këtu.'
+          "
+          icon="i-lucide-users-round"
+        />
       </div>
-      <div v-else class="overflow-x-auto">
-        <table class="w-full min-w-170 text-left text-sm">
-          <thead class="border-b border-default text-xs uppercase text-muted">
-            <tr>
-              <th class="px-4 py-3">Emri</th>
-              <th class="px-4 py-3">Email</th>
-              <th class="px-4 py-3">Pozita</th>
-              <th class="px-4 py-3">Pushimi vjetor</th>
-              <th class="px-4 py-3">Roli</th>
-              <th class="px-4 py-3">Statusi</th>
-              <th class="px-4 py-3">Veprime</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr
-              v-for="member in filteredStaff"
-              :key="member.id"
-              class="border-b border-default last:border-0"
-            >
-              <td class="px-4 py-4 font-medium text-highlighted">
-                {{ member.full_name || "Pa emër" }}
-              </td>
-              <td class="px-4 py-4 text-muted">{{ member.email || "—" }}</td>
-              <td class="px-4 py-4 text-muted">{{ member.position || "—" }}</td>
-              <td class="px-4 py-4 text-muted">
-                {{ member.annual_leave_days }} ditë
-              </td>
-              <td class="px-4 py-4">
-                <UBadge color="neutral" variant="subtle">{{
-                  roleLabel(member.role)
-                }}</UBadge>
-              </td>
-              <td class="px-4 py-4">
-                <UBadge
-                  :color="member.is_active ? 'success' : 'neutral'"
-                  variant="subtle"
-                  >{{ member.is_active ? "Aktiv" : "Joaktiv" }}</UBadge
-                >
-              </td>
-              <td class="px-4 py-4">
-                <div class="flex gap-2">
-                  <UButton
-                    size="xs"
-                    icon="i-lucide-pencil"
-                    label="Edito"
-                    color="neutral"
-                    variant="soft"
-                    @click="openEditModal(member)"
-                  /><UButton
-                    v-if="canDelete(member)"
-                    size="xs"
-                    icon="i-lucide-trash-2"
-                    label="Fshi"
-                    color="error"
-                    variant="soft"
-                    @click="deleteStaff(member)"
-                  />
-                </div>
-              </td>
-            </tr>
-          </tbody>
-        </table>
-        <p
-          v-if="!filteredStaff.length"
-          class="py-8 text-center text-sm text-muted"
+      <div v-else>
+        <p class="mb-3 flex items-center gap-2 text-xs text-muted sm:hidden">
+          <UIcon
+            name="i-lucide-move-horizontal"
+            class="size-4 shrink-0"
+          />Rrëshqit tabelën për të parë të gjitha të dhënat.
+        </p>
+        <div
+          class="hr-table-wrap"
+          role="region"
+          aria-label="Tabela e stafit"
+          tabindex="0"
         >
-          Nuk u gjet asnjë anëtar me këtë emër.
-        </p>
+          <table
+            class="hr-data-table staff-table w-full min-w-[1180px] text-left text-sm"
+            aria-label="Lista e stafit"
+          >
+            <caption class="sr-only">
+              Anëtarët e stafit me email, pozitë, ditët e pushimit vjetor, rol,
+              status dhe veprime.
+            </caption>
+            <thead class="text-xs uppercase">
+              <tr>
+                <th scope="col" class="w-60 px-4 py-3">Emri</th>
+                <th scope="col" class="w-72 px-4 py-3">Email</th>
+                <th scope="col" class="px-4 py-3">Pozita</th>
+                <th scope="col" class="w-36 px-4 py-3">Pushimi vjetor</th>
+                <th scope="col" class="w-28 px-4 py-3">Roli</th>
+                <th scope="col" class="w-28 px-4 py-3">Statusi</th>
+                <th scope="col" class="w-20 px-4 py-3 text-center">Veprime</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-for="member in pageRows" :key="member.id">
+                <td class="px-4 py-4 font-medium text-highlighted">
+                  <div class="flex items-center gap-2">
+                    <HrPerson
+                      :name="member.full_name || 'Pa emër'"
+                      :employee-id="member.id"
+                      :photo="member.avatar_url"
+                    /><span
+                      v-if="member.id === currentUserId"
+                      class="staff-self-badge"
+                      >Ti</span
+                    >
+                  </div>
+                </td>
+                <td class="px-4 py-4 text-muted">
+                  <span class="staff-email">{{ member.email || "—" }}</span>
+                </td>
+                <td class="px-4 py-4 text-muted">
+                  <p class="staff-position leading-6">
+                    {{ member.position || "—" }}
+                  </p>
+                </td>
+                <td class="px-4 py-4 text-muted">
+                  <span class="staff-leave"
+                    ><UIcon
+                      name="i-lucide-calendar-days"
+                      class="size-4 text-muted"
+                    /><strong
+                      class="font-semibold tabular-nums text-highlighted"
+                      >{{ member.annual_leave_days }}</strong
+                    ><span>ditë</span></span
+                  >
+                </td>
+                <td class="px-4 py-4">
+                  <UBadge
+                    :color="
+                      member.role === 'owner'
+                        ? 'primary'
+                        : member.role === 'manager'
+                          ? 'info'
+                          : 'neutral'
+                    "
+                    variant="subtle"
+                    >{{ roleLabel(member.role) }}</UBadge
+                  >
+                </td>
+                <td class="px-4 py-4">
+                  <UBadge
+                    :color="member.is_active ? 'success' : 'neutral'"
+                    variant="subtle"
+                    :icon="
+                      member.is_active
+                        ? 'i-lucide-circle-check'
+                        : 'i-lucide-circle-pause'
+                    "
+                    class="gap-1.5"
+                    >{{ member.is_active ? "Aktiv" : "Joaktiv" }}</UBadge
+                  >
+                </td>
+                <td class="px-4 py-4 text-center">
+                  <UDropdownMenu
+                    :items="staffActions(member)"
+                    :content="{ align: 'end' }"
+                    :ui="{ content: 'w-48' }"
+                  >
+                    <UButton
+                      size="sm"
+                      icon="i-lucide-ellipsis-vertical"
+                      color="neutral"
+                      variant="ghost"
+                      class="size-8 cursor-pointer justify-center rounded-full border border-default"
+                      :aria-label="`Veprime për ${member.full_name || 'anëtarin'}`"
+                    />
+                  </UDropdownMenu>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
+      <template v-if="!loading" #footer
+        ><HrTableFooter
+          v-model:page="page"
+          :total="filteredStaff.length"
+          :printing="false"
+      /></template>
     </UCard>
 
     <UModal
@@ -321,6 +543,34 @@ onMounted(loadStaff);
     >
       <template #body>
         <form class="space-y-4" @submit.prevent="inviteStaff">
+          <UAlert
+            v-if="errorMessage"
+            color="error"
+            variant="subtle"
+            :description="errorMessage"
+          />
+          <UFormField
+            label="Fotografia e stafit"
+            description="Opsionale · JPG, PNG ose WebP · maksimumi 2MB"
+          >
+            <div class="flex items-center gap-4">
+              <img
+                v-if="photoPreview"
+                :src="photoPreview"
+                alt="Paraqitja e fotografisë së stafit"
+                class="size-16 rounded-full object-cover"
+              />
+              <HrAvatar v-else :name="form.fullName || 'Stafi'" :size="64" />
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                aria-label="Zgjidh fotografinë e stafit"
+                class="min-w-0 text-sm"
+                :disabled="saving"
+                @change="choosePhoto"
+              />
+            </div>
+          </UFormField>
           <UFormField label="Emri i plotë" required
             ><UInput
               v-model="form.fullName"
@@ -412,3 +662,45 @@ onMounted(loadStaff);
     </UModal>
   </section>
 </template>
+
+<style scoped>
+.staff-table {
+  table-layout: fixed;
+}
+.staff-email,
+.staff-position {
+  overflow-wrap: anywhere;
+}
+.staff-self-badge {
+  padding: 2px 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--background);
+  color: var(--muted);
+  font-size: 10px;
+  font-weight: 500;
+}
+.staff-leave {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 9px;
+  border-radius: 8px;
+  background: var(--background);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.staff-page :deep(.hr-person-avatar) {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+.staff-page :deep(.hr-person-avatar + span) {
+  overflow-wrap: anywhere;
+  line-height: 1.6;
+}
+.hr-table-wrap:focus-visible {
+  outline: 2px solid var(--ui-primary);
+  outline-offset: 3px;
+}
+</style>
