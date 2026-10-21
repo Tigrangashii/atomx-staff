@@ -10,6 +10,7 @@ const navigation = computed(() => [
     ? [{ label: "Stafi", icon: "i-lucide-users", to: "/staff" }]
     : []),
   { label: "Pushimet", icon: "i-lucide-calendar-days", to: "/leaves" },
+  { label: "Kërkesa për pajisje", icon: "i-lucide-laptop", to: "/equipment" },
   { label: "Raport ditor", icon: "i-lucide-clipboard-list", to: "/reports" },
   ...(role.value === "owner" || role.value === "manager"
     ? [
@@ -20,7 +21,9 @@ const navigation = computed(() => [
         },
       ]
     : []),
-  ...(role.value === "owner" || hasAssignedProjects.value
+  ...(role.value === "owner" ||
+  role.value === "manager" ||
+  hasAssignedProjects.value
     ? [{ label: "Projektet", icon: "i-lucide-folder-kanban", to: "/projects" }]
     : []),
   { label: "Hyrje / Dalje", icon: "i-lucide-clock-3", to: "/attendance" },
@@ -36,7 +39,7 @@ async function loadRole() {
     .maybeSingle();
   role.value = data?.role || "user";
 
-  if (role.value !== "owner") {
+  if (role.value === "user") {
     const { count } = await supabase
       .from("project_assignments")
       .select("project_id", { count: "exact", head: true })
@@ -57,24 +60,28 @@ onMounted(loadRole);
   <UDashboardSidebar
     collapsible
     :ui="{
-      root: 'bg-default border-r border-default',
+      root: 'atomx-sidebar border-r',
+      content: 'atomx-sidebar',
       header: 'p-4',
       body: 'p-3',
-      footer: 'p-3 border-t border-default',
+      footer: 'atomx-sidebar-footer p-3 border-t',
     }"
   >
     <template #header="{ collapsed }">
       <div class="flex items-center gap-3 overflow-hidden">
         <img
-          class="size-10 shrink-0 object-contain"
-          src="/images/atomx-logo.png"
-          alt="AtomX Solutions"
+          class="shrink-0 object-contain"
+          :class="collapsed ? 'size-10' : 'h-12 w-16'"
+          src="/images/Logo_ATOMX_Staff.png"
+          alt="AtomX Staff"
+          width="1536"
+          height="1024"
         />
         <div v-if="!collapsed" class="min-w-0">
-          <strong class="block truncate text-sm text-highlighted"
+          <strong class="atomx-sidebar-title block truncate text-sm"
             >AtomX Staff</strong
           >
-          <span class="block truncate text-xs text-muted"
+          <span class="atomx-sidebar-subtitle block truncate text-xs"
             >AtomX Solutions SH.P.K</span
           >
         </div>
@@ -87,8 +94,8 @@ onMounted(loadRole);
           v-for="item in navigation"
           :key="item.to"
           :to="item.to"
-          class="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted transition-colors hover:bg-elevated hover:text-highlighted data-[active=true]:bg-primary/10 data-[active=true]:font-semibold data-[active=true]:text-primary"
-          active-class="bg-primary/10 font-semibold text-primary"
+          class="atomx-sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors"
+          active-class="atomx-sidebar-link-active"
           :data-active="$route.path === item.to"
         >
           <UIcon :name="item.icon" class="size-5 shrink-0" />
@@ -97,7 +104,8 @@ onMounted(loadRole);
 
         <button
           type="button"
-          class="flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm text-muted transition-colors hover:bg-elevated hover:text-highlighted"
+          class="atomx-sidebar-link flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors"
+          :aria-expanded="settingsOpen"
           @click="settingsOpen = !settingsOpen"
         >
           <UIcon name="i-lucide-settings" class="size-5 shrink-0" />
@@ -113,14 +121,13 @@ onMounted(loadRole);
 
         <div
           v-if="settingsOpen && !collapsed"
-          class="ml-4 grid gap-1 border-l border-default pl-3"
+          class="atomx-sidebar-settings ml-4 grid gap-1 border-l pl-3"
         >
           <NuxtLink
             to="/settings?tab=profile"
-            class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-elevated hover:text-highlighted"
+            class="atomx-sidebar-link flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors"
             :class="{
-              'bg-primary/10 font-semibold text-primary':
-                $route.query.tab !== 'company',
+              'atomx-sidebar-link-active': $route.query.tab !== 'company',
             }"
           >
             <UIcon name="i-lucide-user-round" class="size-5 shrink-0" />
@@ -128,10 +135,9 @@ onMounted(loadRole);
           </NuxtLink>
           <NuxtLink
             to="/settings?tab=company"
-            class="flex items-center gap-3 rounded-lg px-3 py-2 text-sm text-muted transition-colors hover:bg-elevated hover:text-highlighted"
+            class="atomx-sidebar-link flex items-center gap-3 rounded-lg px-3 py-2 text-sm transition-colors"
             :class="{
-              'bg-primary/10 font-semibold text-primary':
-                $route.query.tab === 'company',
+              'atomx-sidebar-link-active': $route.query.tab === 'company',
             }"
           >
             <UIcon name="i-lucide-building-2" class="size-5 shrink-0" />
@@ -156,3 +162,70 @@ onMounted(loadRole);
     </template>
   </UDashboardSidebar>
 </template>
+
+<style>
+/* Shared by the desktop sidebar and its teleported mobile menu. */
+.atomx-sidebar {
+  --sidebar-text: #24344a;
+  --sidebar-muted: #5b6b82;
+  --sidebar-line: #dfe5ed;
+  --sidebar-hover: #e9eef5;
+  --sidebar-footer: #eef1f6;
+  --sidebar-active-bg: #e8effb;
+  --sidebar-active-text: #1d4d9b;
+  --sidebar-accent: #2457d6;
+  background: #f3f5f8;
+  border-color: var(--sidebar-line);
+}
+
+.atomx-sidebar .atomx-sidebar-title {
+  color: var(--sidebar-text);
+}
+
+.atomx-sidebar .atomx-sidebar-subtitle {
+  color: var(--sidebar-muted);
+}
+
+.atomx-sidebar .atomx-sidebar-link {
+  color: var(--sidebar-text);
+}
+
+.atomx-sidebar .atomx-sidebar-link:hover,
+.atomx-sidebar .atomx-sidebar-link[aria-expanded="true"] {
+  background: var(--sidebar-hover);
+}
+
+.atomx-sidebar .atomx-sidebar-link-active,
+.atomx-sidebar .atomx-sidebar-link[data-active="true"] {
+  color: var(--sidebar-active-text);
+  font-weight: 600;
+  background: var(--sidebar-active-bg);
+  box-shadow: inset 3px 0 var(--sidebar-accent);
+}
+
+.atomx-sidebar .atomx-sidebar-link:focus-visible {
+  outline: 2px solid var(--sidebar-accent);
+  outline-offset: 2px;
+}
+
+.atomx-sidebar .atomx-sidebar-settings,
+.atomx-sidebar .atomx-sidebar-footer {
+  border-color: var(--sidebar-line);
+}
+
+.atomx-sidebar .atomx-sidebar-footer {
+  background: var(--sidebar-footer);
+}
+
+.dark .atomx-sidebar {
+  --sidebar-text: #e2e8f0;
+  --sidebar-muted: #a4b2c5;
+  --sidebar-line: #293548;
+  --sidebar-hover: #202d40;
+  --sidebar-footer: #141f30;
+  --sidebar-active-bg: #20395e;
+  --sidebar-active-text: #cee2ff;
+  --sidebar-accent: #5aa4ff;
+  background: #172234;
+}
+</style>

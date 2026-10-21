@@ -11,6 +11,8 @@ const supabase = useSupabaseClient();
 const profileName = ref("Përdorues");
 const profileEmail = ref("");
 const profileRole = ref("");
+const profileId = ref("");
+const profilePhoto = ref<string | null>(null);
 const notifications = ref<NotificationItem[]>([]);
 const notificationsOpen = ref(false);
 const loading = ref(false);
@@ -37,7 +39,7 @@ async function loadHeaderData() {
   const [{ data: profile }, { data: notificationData }] = await Promise.all([
     supabase
       .from("profiles")
-      .select("full_name, email, role")
+      .select("full_name, email, role, avatar_url")
       .eq("id", user.id)
       .maybeSingle(),
     supabase
@@ -54,12 +56,14 @@ async function loadHeaderData() {
     user.email?.split("@")[0] ||
     "Përdorues";
   profileEmail.value = profile?.email || user.email || "";
+  profileId.value = user.id;
+  profilePhoto.value = profile?.avatar_url || null;
   profileRole.value =
     profile?.role === "owner"
-      ? "Pronar"
+      ? "Drejtor"
       : profile?.role === "manager"
-        ? "Menaxher"
-        : "Përdorues";
+        ? "HR"
+        : "Punëtor";
   notifications.value = (notificationData || []) as NotificationItem[];
 }
 
@@ -69,12 +73,17 @@ async function logout() {
 }
 
 async function markNotificationRead(item: NotificationItem) {
-  if (item.is_read) return;
-  item.is_read = true;
-  await supabase
-    .from("notifications")
-    .update({ is_read: true })
-    .eq("id", item.id);
+  if (!item.is_read) {
+    item.is_read = true;
+    await supabase
+      .from("notifications")
+      .update({ is_read: true })
+      .eq("id", item.id);
+  }
+  if (item.title === "Masë disiplinore" || item.title === "Masa disiplinore") {
+    notificationsOpen.value = false;
+    await navigateTo("/leaves/disciplinary");
+  }
 }
 
 async function markAllRead() {
@@ -103,7 +112,7 @@ onBeforeUnmount(() => {
 
 <template>
   <header
-    class="relative z-40 flex min-h-16 items-center justify-between gap-2 border-b border-default bg-default/95 pl-16 pr-3 backdrop-blur sm:gap-3 sm:px-6"
+    class="atomx-app-header relative z-40 flex min-h-16 items-center justify-between gap-2 border-b pl-16 pr-3 sm:gap-3 sm:px-6"
   >
     <div class="min-w-0">
       <p class="truncate text-xs font-semibold text-highlighted sm:text-lg">
@@ -201,10 +210,12 @@ onBeforeUnmount(() => {
           class="rounded-full p-0 cursor-pointer"
           aria-label="Profili"
         >
-          <span
-            class="flex size-8 items-center justify-center rounded-full bg-primary/10 text-sm font-semibold text-primary"
-            >{{ profileName.charAt(0).toUpperCase() }}</span
-          >
+          <HrAvatar
+            :name="profileName"
+            :employee-id="profileId"
+            :photo="profilePhoto"
+            :size="32"
+          />
         </UButton>
         <template #content>
           <div class="border-b border-default px-4 py-3">
@@ -229,3 +240,15 @@ onBeforeUnmount(() => {
     </div>
   </header>
 </template>
+
+<style>
+.atomx-app-header {
+  background: #f3f5f8;
+  border-color: #dfe5ed;
+}
+
+.dark .atomx-app-header {
+  background: #172234;
+  border-color: #293548;
+}
+</style>

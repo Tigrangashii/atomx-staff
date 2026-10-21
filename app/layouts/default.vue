@@ -5,7 +5,7 @@
     <AppSidebar />
 
     <UDashboardPanel
-      class="min-h-screen flex-1"
+      class="min-h-screen min-w-0 flex-1"
       :ui="{ root: 'min-h-screen', body: 'overflow-visible' }"
     >
       <AppHeader />
