@@ -79,6 +79,76 @@ watch(
   },
 );
 
+// What is typed is kept on this device until the report is sent, so it can be
+// filled in bit by bit during the day. One draft per signed-in person.
+const TEXT_FIELDS = [
+  "projectName",
+  "otherProjectName",
+  "todayWork",
+  "completedTasks",
+  "problems",
+  "hoursWorked",
+  "tomorrowPlan",
+] as const;
+const draftSavedAt = ref("");
+const draftKey = () => `atomx-daily-draft:${currentUserId.value}`;
+const hasText = () =>
+  TEXT_FIELDS.some((key) => String(form[key] ?? "").trim() !== "");
+let draftRestored = false;
+function restoreDraft() {
+  if (draftRestored || !currentUserId.value) return;
+  draftRestored = true;
+  try {
+    const saved = JSON.parse(localStorage.getItem(draftKey()) || "null");
+    if (!saved?.form) return;
+    Object.assign(form, saved.form);
+    draftSavedAt.value = saved.savedAt || "";
+    // Already sent from somewhere else: the old draft is no longer needed.
+    if (hasSubmittedReport.value) clearDraft();
+  } catch {
+    // Storage blocked or damaged: start with an empty form.
+  }
+}
+function saveDraft() {
+  if (!draftRestored) return;
+  try {
+    if (!hasText()) {
+      localStorage.removeItem(draftKey());
+      draftSavedAt.value = "";
+      return;
+    }
+    const savedAt = new Date().toLocaleTimeString("sq-AL", {
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: false,
+    });
+    localStorage.setItem(draftKey(), JSON.stringify({ savedAt, form }));
+    draftSavedAt.value = savedAt;
+  } catch {
+    draftSavedAt.value = "";
+  }
+}
+function clearDraft() {
+  Object.assign(form, {
+    reportDate: todayDate,
+    projectName: "",
+    otherProjectName: "",
+    todayWork: "",
+    completedTasks: "",
+    problems: "",
+    hoursWorked: "",
+    projectStatus: "in_progress",
+    tomorrowPlan: "",
+  });
+  draftSavedAt.value = "";
+  try {
+    localStorage.removeItem(draftKey());
+  } catch {
+    // Nothing stored to remove.
+  }
+}
+watch(form, saveDraft, { deep: true });
+
 function formatLocalDate(date = new Date()) {
   const year = date.getFullYear();
   const month = String(date.getMonth() + 1).padStart(2, "0");
@@ -157,6 +227,7 @@ async function load() {
     projects.value = (projectData || []) as Project[];
     todaysReport.value = (submittedResult.data || null) as DailyReport | null;
     submissionStatusReady.value = true;
+    restoreDraft();
   } catch (error: any) {
     if (version === loadVersion)
       errorMessage.value =
@@ -265,7 +336,7 @@ onMounted(load);
   <section class="hr-page space-y-5">
     <HrPageHeader
       title="Raportet ditore"
-      description="Plotëso fushat dhe dorëzo raportin e punës së ditës."
+      description="Shëno gjatë ditës, ruhet vetë. Dërgoje kur të mbarosh."
       icon="i-lucide-notebook-pen"
     >
       <UButton
@@ -425,7 +496,25 @@ onMounted(load);
               :rows="3"
               class="w-full"
           /></UFormField>
-          <div class="md:col-span-2 flex justify-end">
+          <div
+            class="flex flex-wrap items-center justify-end gap-3 md:col-span-2"
+          >
+            <p
+              v-if="draftSavedAt && !hasSubmittedReport"
+              class="mr-auto flex items-center gap-2 text-sm text-muted"
+              aria-live="polite"
+            >
+              <UIcon name="i-lucide-check" class="size-4 text-success" />
+              U ruajt si draft në {{ draftSavedAt }}
+              <UButton
+                type="button"
+                size="xs"
+                color="neutral"
+                variant="ghost"
+                label="Fshi draftin"
+                @click="clearDraft"
+              />
+            </p>
             <UButton
               type="submit"
               label="Dërgo raportin"
