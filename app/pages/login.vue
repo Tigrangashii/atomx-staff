@@ -2,6 +2,7 @@
 definePageMeta({ layout: false });
 
 const supabase = useSupabaseClient();
+const user = useSupabaseUser();
 const route = useRoute();
 const email = ref("");
 const password = ref("");
@@ -17,14 +18,19 @@ async function login() {
     password: password.value,
   });
 
-  loading.value = false;
-
   if (error) {
+    loading.value = false;
     errorMessage.value = error.message;
     return;
   }
 
+  // The Supabase module fills the user in the background. Set it before
+  // navigating, or the auth middleware sends us straight back to /login.
+  const { data } = await supabase.auth.getClaims();
+  user.value = data?.claims ?? null;
+
   await navigateTo("/");
+  loading.value = false;
 }
 
 onMounted(() => {
