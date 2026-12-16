@@ -121,6 +121,7 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="flex shrink-0 items-center gap-0.5 sm:gap-2">
+      <AppSearch />
       <UPopover
         v-model:open="notificationsOpen"
         :ui="{ content: 'w-[min(24rem,calc(100vw-2rem))] p-0' }"
