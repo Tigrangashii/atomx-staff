@@ -628,3 +628,19 @@ html.dark .bg-white {
     transition: none;
   }
 }
+
+/* Tailwind resets native button cursors; restore the click affordance. */
+@layer base {
+  :where(button, a[href], summary, select, [role="button"], [role="tab"],
+    [role="menuitem"], [role="option"], input[type="button"],
+    input[type="submit"], input[type="reset"], input[type="checkbox"],
+    input[type="radio"]):not(:disabled):not([aria-disabled="true"]):not([data-disabled]) {
+    cursor: pointer;
+  }
+
+  :where(button, select, input, [role="button"], [role="tab"],
+    [role="menuitem"], [role="option"]):disabled,
+  :where([aria-disabled="true"], [data-disabled]) {
+    cursor: not-allowed;
+  }
+}

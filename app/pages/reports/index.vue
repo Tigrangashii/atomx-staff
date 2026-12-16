@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { HrCase } from "~~/shared/types/hr";
 import { ownReports } from "~~/shared/utils/personal-reports";
+import type { ReportDraft } from "~~/shared/utils/workspace";
 type ProjectStatus = "completed" | "in_progress" | "waiting" | "blocked";
 type Project = { id: string; name: string };
 type DailyReport = {
@@ -28,6 +29,7 @@ const loading = ref(true);
 const saving = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
+useFeedbackToast(successMessage, errorMessage);
 const todayDate = formatLocalDate();
 
 const form = reactive({
@@ -148,6 +150,27 @@ function clearDraft() {
   }
 }
 watch(form, saveDraft, { deep: true });
+
+// Draft prepared from today's tasks on "Hapësira ime"; the employee still
+// reviews it, adds the hours and submits it.
+const draft = useState<ReportDraft | null>("atomx-report-draft", () => null);
+watch(loading, (busy) => {
+  if (busy || !draft.value || !submissionStatusReady.value) return;
+  const { projectName, ...fields } = draft.value;
+  draft.value = null;
+  if (hasSubmittedReport.value) return;
+  const known = projects.value.some((p) => p.name === projectName);
+  // Never overwrite what the person already typed.
+  for (const [key, value] of Object.entries(fields))
+    if (!String(form[key as keyof typeof form] ?? "").trim())
+      Object.assign(form, { [key]: value });
+  if (!form.projectName) {
+    form.projectName = known ? projectName : "Tjeter";
+    if (!known) nextTick(() => (form.otherProjectName = projectName));
+  }
+  successMessage.value =
+    "Raporti u përgatit nga detyrat. Kontrolloje, shto orët dhe dërgoje.";
+});
 
 function formatLocalDate(date = new Date()) {
   const year = date.getFullYear();
@@ -354,18 +377,6 @@ onMounted(load);
         to="/reports/corrections"
       />
     </HrPageHeader>
-    <UAlert
-      v-if="successMessage && !hasSubmittedReport"
-      color="success"
-      variant="subtle"
-      :description="successMessage"
-    /><UAlert
-      v-if="errorMessage"
-      color="error"
-      variant="subtle"
-      title="Gabim"
-      :description="errorMessage"
-    />
 
     <UCard v-if="loading">
       <USkeleton class="h-64 w-full" />

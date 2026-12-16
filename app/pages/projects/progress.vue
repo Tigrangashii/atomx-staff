@@ -24,6 +24,7 @@ const saving = ref(false);
 const error = ref("");
 const formError = ref("");
 const success = ref("");
+useFeedbackToast(success, null);
 const modalOpen = ref(false);
 const maxMonth = currentProgressMonth();
 const form = reactive({ month: maxMonth, percentage: "" });
@@ -218,7 +219,6 @@ onBeforeUnmount(() => {
       />
     </HrPageHeader>
     <UAlert v-if="error" color="error" :description="error" />
-    <UAlert v-if="success" color="success" :description="success" />
     <template v-if="!error">
       <UCard class="hr-card">
         <div v-if="loading" class="flex items-center gap-6">
@@ -321,7 +321,6 @@ onBeforeUnmount(() => {
               të projektit. Përqindjet nuk mblidhen mes muajve.
             </p>
           </div>
-          
         </template>
       </UCard>
     </template>

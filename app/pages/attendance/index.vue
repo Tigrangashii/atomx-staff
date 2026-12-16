@@ -41,6 +41,7 @@ const role = ref<Role>("user");
 const loading = ref(true);
 const saving = ref(false);
 const errorMessage = ref("");
+useFeedbackToast(null, errorMessage);
 const reviewModalOpen = ref(false);
 const monthlyModalOpen = ref(false);
 const monthlyRecords = ref<Attendance[]>([]);
@@ -499,14 +500,6 @@ onBeforeUnmount(() => {
       />
     </HrPageHeader>
 
-    <UAlert
-      v-if="errorMessage"
-      color="error"
-      variant="subtle"
-      title="Gabim"
-      :description="errorMessage"
-    />
-
     <div class="attendance-layout">
       <UCard class="hr-card min-w-0">
         <template #header>
@@ -920,6 +913,7 @@ onBeforeUnmount(() => {
   color: var(--ui-success);
 }
 .attendance-action-panel {
+  margin-top: 16px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;

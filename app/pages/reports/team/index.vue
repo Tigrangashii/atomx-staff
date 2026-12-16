@@ -102,6 +102,7 @@ const projects = ref<Project[]>([]);
 const loading = ref(true);
 const filtering = ref(false);
 const errorMessage = ref("");
+useFeedbackToast(null, errorMessage);
 const exportingPdf = ref(false);
 const selectedReport = ref<DailyReport | null>(null);
 const detailModalOpen = ref(false);
@@ -463,14 +464,6 @@ onMounted(load);
           tone: 'warning',
         },
       ]"
-    />
-
-    <UAlert
-      v-if="errorMessage"
-      color="error"
-      variant="subtle"
-      title="Gabim"
-      :description="errorMessage"
     />
 
     <UCard class="hr-filter-panel">

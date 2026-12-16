@@ -23,6 +23,7 @@ const loading = ref(true);
 const saving = ref(false);
 const error = ref("");
 const success = ref("");
+useFeedbackToast(success, error);
 const createOpen = ref(false);
 const detailOpen = ref(false);
 const selectedId = ref("");
@@ -422,18 +423,6 @@ onMounted(load);
         @click="createOpen = true"
       />
     </HrPageHeader>
-    <UAlert
-      v-if="error"
-      color="error"
-      variant="subtle"
-      :description="error"
-    /><UAlert
-      v-if="success"
-      color="success"
-      variant="subtle"
-      icon="i-lucide-circle-check"
-      :description="success"
-    />
     <HrOverview v-if="!loading && canSearchEmployees" :items="overview" />
     <div
       v-if="canSearchEmployees"
@@ -712,7 +701,6 @@ onMounted(load);
       "
       ><template #body
         ><form class="space-y-4" @submit.prevent="submit">
-          <UAlert v-if="error" color="error" :description="error" />
           <template v-if="kind === 'equipment'"
             ><UFormField
               label="Pajisjet"

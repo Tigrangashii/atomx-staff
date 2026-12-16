@@ -8,6 +8,7 @@ const email = ref("");
 const password = ref("");
 const loading = ref(false);
 const errorMessage = ref("");
+useFeedbackToast(null, errorMessage, { errorTitle: "Kyçja dështoi" });
 
 async function login() {
   errorMessage.value = "";
@@ -34,6 +35,10 @@ async function login() {
 }
 
 onMounted(() => {
+  if (route.query.inactive === "1")
+    errorMessage.value =
+      "Llogaria jote nuk është aktive. Kontakto HR-në ose Drejtorin.";
+
   const confirmationUrl = route.query.confirmation_url;
   if (typeof confirmationUrl === "string" && confirmationUrl) {
     window.location.replace(
@@ -85,15 +90,6 @@ onMounted(() => {
             Kyçu në panelin e menaxhimit të stafit
           </p>
         </div>
-
-        <UAlert
-          v-if="errorMessage"
-          color="error"
-          variant="subtle"
-          title="Kyçja dështoi"
-          :description="errorMessage"
-          class="mb-5"
-        />
 
         <form class="login-form" @submit.prevent="login">
           <UFormField

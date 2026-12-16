@@ -16,6 +16,7 @@ const loading = ref(true);
 const refreshing = ref(false);
 const error = ref("");
 const success = ref("");
+useFeedbackToast(success, null);
 const reports = computed(() => ownReports(items.value, config.value.actorId));
 const corrections = computed(() =>
   reports.value.filter((item) => item.state === "returned"),
@@ -139,7 +140,6 @@ onBeforeUnmount(() => {
       />
     </HrPageHeader>
     <UAlert v-if="error" color="error" :description="error" />
-    <UAlert v-if="success" color="success" :description="success" />
     <USkeleton v-if="loading" class="h-64 w-full" />
     <template v-else>
       <UCard v-if="!visible.length && !error" class="hr-card">

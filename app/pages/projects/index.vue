@@ -21,6 +21,7 @@ const deletingProject = ref(false);
 const editingId = ref<string | null>(null);
 const errorMessage = ref("");
 const successMessage = ref("");
+useFeedbackToast(successMessage, errorMessage);
 const searchQuery = ref("");
 const statusFilter = ref("all");
 const filteredProjects = computed(() => {
@@ -217,18 +218,6 @@ onMounted(loadProjects);
         @click="openCreate"
       />
     </HrPageHeader>
-    <UAlert
-      v-if="successMessage"
-      color="success"
-      variant="subtle"
-      :description="successMessage"
-    /><UAlert
-      v-if="errorMessage"
-      color="error"
-      variant="subtle"
-      title="Gabim"
-      :description="errorMessage"
-    />
     <div
       class="hr-filter-panel projects-filters border border-default bg-default p-3 sm:p-4"
     >

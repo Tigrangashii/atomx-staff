@@ -75,6 +75,7 @@ const balancesModalOpen = ref(false);
 const role = ref<"owner" | "manager" | "user">("user");
 const errorMessage = ref("");
 const successMessage = ref("");
+useFeedbackToast(successMessage, errorMessage);
 const leaveProfiles = ref<LeaveProfile[]>([]);
 const deductionTotals = ref<DisciplinaryDeductionTotal[] | null>(null);
 const balanceError = ref("");
@@ -577,19 +578,6 @@ onMounted(load);
         @click="balancesModalOpen = true"
       />
     </div>
-    <UAlert
-      v-if="successMessage"
-      color="success"
-      variant="subtle"
-      :description="successMessage"
-    />
-    <UAlert
-      v-if="errorMessage"
-      color="error"
-      variant="subtle"
-      title="Gabim"
-      :description="errorMessage"
-    />
     <UButton
       v-if="errorMessage && !loading"
       label="Provo përsëri"

@@ -18,6 +18,7 @@ const supabase = useSupabaseClient();
 const today = new Date().toISOString().slice(0, 10);
 const loading = ref(true);
 const errorMessage = ref("");
+useFeedbackToast(null, errorMessage);
 const fullName = ref("");
 const role = ref<Role>("user");
 const hasCheckedIn = ref(false);
@@ -268,15 +269,6 @@ onBeforeUnmount(() => {
 
 <template>
   <section class="dashboard-page space-y-6" aria-label="Paneli kryesor">
-    <div v-if="errorMessage" class="mb-5">
-      <UAlert
-        color="error"
-        variant="subtle"
-        title="Gabim"
-        :description="errorMessage"
-      />
-    </div>
-
     <header class="dashboard-hero">
       <div class="flex min-w-0 items-start gap-4">
         <span class="dashboard-hero-icon" aria-hidden="true">
