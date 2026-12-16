@@ -10,6 +10,129 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      work_templates: {
+        Row: {
+          id: string;
+          name: string;
+          category: string;
+          priority: string;
+          description: string | null;
+          estimated_hours: number | null;
+          criteria: Json;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          category: string;
+          priority: string;
+          description?: string | null;
+          estimated_hours?: number | null;
+          criteria: Json;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["work_templates"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "work_templates_category_fkey";
+            columns: ["category"];
+            isOneToOne: false;
+            referencedRelation: "work_categories";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      invoices: {
+        Row: {
+          id: string;
+          number: string | null;
+          status: string;
+          project_id: string;
+          entry_id: string | null;
+          client_name: string;
+          client_address: string | null;
+          client_tax_id: string | null;
+          language: string;
+          currency: string;
+          issue_date: string;
+          due_date: string;
+          vat_percent: number;
+          lines: Json;
+          notes: string | null;
+          net_amount: number | null;
+          vat_amount: number | null;
+          total_amount: number | null;
+          issuer: Json | null;
+          cancel_reason: string | null;
+          created_by: string | null;
+          revision: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          number?: string | null;
+          status?: string;
+          project_id: string;
+          entry_id?: string | null;
+          client_name: string;
+          client_address?: string | null;
+          client_tax_id?: string | null;
+          language?: string;
+          currency: string;
+          issue_date: string;
+          due_date: string;
+          vat_percent?: number;
+          lines: Json;
+          notes?: string | null;
+          net_amount?: number | null;
+          vat_amount?: number | null;
+          total_amount?: number | null;
+          issuer?: Json | null;
+          cancel_reason?: string | null;
+          created_by?: string | null;
+          revision?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["invoices"]["Insert"]>;
+        Relationships: [];
+      };
+      profile_skills: {
+        Row: {
+          profile_id: string;
+          skill_id: string;
+          level: number;
+        };
+        Insert: {
+          profile_id: string;
+          skill_id: string;
+          level: number;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["profile_skills"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "profile_skills_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "profile_skills_skill_id_fkey";
+            columns: ["skill_id"];
+            isOneToOne: false;
+            referencedRelation: "skills";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       project_files: {
         Row: {
           id: string;
@@ -60,6 +183,73 @@ export type Database = {
           },
         ];
       };
+      milestone_dependencies: {
+        Row: {
+          milestone_id: string;
+          depends_on_id: string;
+        };
+        Insert: {
+          milestone_id: string;
+          depends_on_id: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["milestone_dependencies"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "milestone_dependencies_milestone_id_fkey";
+            columns: ["milestone_id"];
+            isOneToOne: false;
+            referencedRelation: "milestones";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "milestone_dependencies_depends_on_id_fkey";
+            columns: ["depends_on_id"];
+            isOneToOne: false;
+            referencedRelation: "milestones";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      teams: {
+        Row: {
+          id: string;
+          name: string;
+          lead_id: string | null;
+          is_active: boolean;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          lead_id?: string | null;
+          is_active?: boolean;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["teams"]["Insert"]>;
+        Relationships: [];
+      };
+      finance_cash_balances: {
+        Row: {
+          as_of: string;
+          amount: number;
+          currency: string;
+          created_by: string | null;
+        };
+        Insert: {
+          as_of: string;
+          amount: number;
+          currency: string;
+          created_by?: string | null;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["finance_cash_balances"]["Insert"]
+        >;
+        Relationships: [];
+      };
       email_logs: {
         Row: {
           id: string;
@@ -70,6 +260,8 @@ export type Database = {
           error_message: string | null;
           created_at: string;
           dedupe_key: string | null;
+          hr_event_id: string | null;
+          subject: string | null;
         };
         Insert: {
           id?: string;
@@ -80,6 +272,8 @@ export type Database = {
           error_message?: string | null;
           created_at?: string;
           dedupe_key?: string | null;
+          hr_event_id?: string | null;
+          subject?: string | null;
         };
         Update: Partial<Database["public"]["Tables"]["email_logs"]["Insert"]>;
         Relationships: [];
@@ -113,6 +307,620 @@ export type Database = {
             referencedColumns: ["id"];
           },
         ];
+      };
+      ai_requests: {
+        Row: {
+          id: string;
+          actor_id: string;
+          question: string;
+          answer: string | null;
+          model: string | null;
+          input_tokens: number | null;
+          output_tokens: number | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          actor_id: string;
+          question: string;
+          answer?: string | null;
+          model?: string | null;
+          input_tokens?: number | null;
+          output_tokens?: number | null;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["ai_requests"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "ai_requests_actor_id_fkey";
+            columns: ["actor_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      company_profile: {
+        Row: {
+          id: number;
+          vision: string | null;
+          mission: string | null;
+          reporting_currency: string;
+          revision: number;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: number;
+          vision?: string | null;
+          mission?: string | null;
+          reporting_currency?: string;
+          revision?: number;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["company_profile"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      skills: {
+        Row: {
+          id: string;
+          name: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["skills"]["Insert"]>;
+        Relationships: [];
+      };
+      crm_campaigns: {
+        Row: {
+          id: string;
+          name: string;
+          project_id: string | null;
+          market_id: string | null;
+          channel: string;
+          starts_on: string;
+          ends_on: string | null;
+          spend: number | null;
+          currency: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          project_id?: string | null;
+          market_id?: string | null;
+          channel: string;
+          starts_on: string;
+          ends_on?: string | null;
+          spend?: number | null;
+          currency: string;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["crm_campaigns"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "crm_campaigns_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "crm_campaigns_market_id_fkey";
+            columns: ["market_id"];
+            isOneToOne: false;
+            referencedRelation: "crm_markets";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      project_decisions: {
+        Row: {
+          id: string;
+          project_id: string;
+          decision: string;
+          reason: string;
+          decided_by: string | null;
+          decided_by_name: string;
+          decided_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          decision: string;
+          reason: string;
+          decided_by?: string | null;
+          decided_by_name: string;
+          decided_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["project_decisions"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      risks: {
+        Row: {
+          id: string;
+          category: string;
+          title: string;
+          description: string | null;
+          project_id: string | null;
+          owner_id: string | null;
+          probability: number;
+          impact: number;
+          mitigation: string | null;
+          review_on: string | null;
+          status: string;
+          status_reason: string | null;
+          revision: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          category: string;
+          title: string;
+          description?: string | null;
+          project_id?: string | null;
+          owner_id?: string | null;
+          probability: number;
+          impact: number;
+          mitigation?: string | null;
+          review_on?: string | null;
+          status?: string;
+          status_reason?: string | null;
+          revision?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["risks"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "risks_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      lifecycle_templates: {
+        Row: {
+          id: string;
+          code: string;
+          project_type: string;
+          name: string;
+        };
+        Insert: {
+          id?: string;
+          code: string;
+          project_type: string;
+          name: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["lifecycle_templates"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      work_items: {
+        Row: {
+          id: string;
+          number: number;
+          project_id: string;
+          parent_id: string | null;
+          milestone_id: string | null;
+          item_type: string;
+          category: string;
+          priority: string;
+          title: string;
+          description: string | null;
+          status: string;
+          assignee_id: string | null;
+          reviewer_id: string | null;
+          estimated_hours: number | null;
+          actual_hours: number | null;
+          remaining_hours: number | null;
+          planned_start: string | null;
+          due_date: string | null;
+          blocked_reason: string | null;
+          blocker_owner_id: string | null;
+          github_url: string | null;
+          evidence_note: string | null;
+          completed_at: string | null;
+          created_by: string | null;
+          revision: number;
+          created_at: string;
+          updated_at: string;
+          repeat_every: string | null;
+        };
+        Insert: {
+          id?: string;
+          number: number;
+          project_id: string;
+          parent_id?: string | null;
+          milestone_id?: string | null;
+          item_type: string;
+          category: string;
+          priority?: string;
+          title: string;
+          description?: string | null;
+          status?: string;
+          assignee_id?: string | null;
+          reviewer_id?: string | null;
+          estimated_hours?: number | null;
+          actual_hours?: number | null;
+          remaining_hours?: number | null;
+          planned_start?: string | null;
+          due_date?: string | null;
+          blocked_reason?: string | null;
+          blocker_owner_id?: string | null;
+          github_url?: string | null;
+          evidence_note?: string | null;
+          completed_at?: string | null;
+          created_by?: string | null;
+          revision?: number;
+          created_at?: string;
+          updated_at?: string;
+          repeat_every?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["work_items"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "work_items_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_items_parent_id_fkey";
+            columns: ["parent_id"];
+            isOneToOne: false;
+            referencedRelation: "work_items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_items_milestone_id_fkey";
+            columns: ["milestone_id"];
+            isOneToOne: false;
+            referencedRelation: "milestones";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_items_category_fkey";
+            columns: ["category"];
+            isOneToOne: false;
+            referencedRelation: "work_categories";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_items_assignee_id_fkey";
+            columns: ["assignee_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_items_reviewer_id_fkey";
+            columns: ["reviewer_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      project_contracts: {
+        Row: {
+          project_id: string;
+          client_name: string;
+          contract_value: number;
+          currency: string;
+          signed_on: string | null;
+          scope: string | null;
+          estimated_hours: number | null;
+          estimated_cost: number | null;
+          warranty_until: string | null;
+          maintenance_terms: string | null;
+          revision: number;
+          updated_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          project_id: string;
+          client_name: string;
+          contract_value: number;
+          currency: string;
+          signed_on?: string | null;
+          scope?: string | null;
+          estimated_hours?: number | null;
+          estimated_cost?: number | null;
+          warranty_until?: string | null;
+          maintenance_terms?: string | null;
+          revision?: number;
+          updated_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["project_contracts"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "project_contracts_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      crm_customer_items: {
+        Row: {
+          id: string;
+          customer_id: string;
+          kind: string;
+          title: string;
+          rating: number | null;
+          done: boolean;
+          resolution: string | null;
+          done_at: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          customer_id: string;
+          kind: string;
+          title: string;
+          rating?: number | null;
+          done?: boolean;
+          resolution?: string | null;
+          done_at?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["crm_customer_items"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "crm_customer_items_customer_id_fkey";
+            columns: ["customer_id"];
+            isOneToOne: false;
+            referencedRelation: "crm_customers";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      crm_markets: {
+        Row: {
+          id: string;
+          name: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["crm_markets"]["Insert"]>;
+        Relationships: [];
+      };
+      project_change_requests: {
+        Row: {
+          id: string;
+          project_id: string;
+          title: string;
+          description: string | null;
+          amount: number;
+          extra_hours: number | null;
+          status: string;
+          client_approver: string | null;
+          decided_on: string | null;
+          decision_note: string | null;
+          revision: number;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          title: string;
+          description?: string | null;
+          amount?: number;
+          extra_hours?: number | null;
+          status?: string;
+          client_approver?: string | null;
+          decided_on?: string | null;
+          decision_note?: string | null;
+          revision?: number;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["project_change_requests"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "project_change_requests_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "project_contracts";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      objective_project_links: {
+        Row: {
+          objective_id: string;
+          project_id: string;
+          contribution_note: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          objective_id: string;
+          project_id: string;
+          contribution_note?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["objective_project_links"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "objective_project_links_objective_id_fkey";
+            columns: ["objective_id"];
+            isOneToOne: false;
+            referencedRelation: "objectives";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "objective_project_links_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      key_result_measurements: {
+        Row: {
+          id: string;
+          key_result_id: string;
+          value: number;
+          measured_on: string;
+          evidence_note: string;
+          evidence_url: string | null;
+          status: string;
+          submitted_by: string | null;
+          submitted_at: string;
+          reviewed_by: string | null;
+          reviewed_at: string | null;
+          review_note: string | null;
+          revision: number;
+        };
+        Insert: {
+          id?: string;
+          key_result_id: string;
+          value: number;
+          measured_on: string;
+          evidence_note: string;
+          evidence_url?: string | null;
+          status?: string;
+          submitted_by?: string | null;
+          submitted_at?: string;
+          reviewed_by?: string | null;
+          reviewed_at?: string | null;
+          review_note?: string | null;
+          revision?: number;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["key_result_measurements"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      key_results: {
+        Row: {
+          id: string;
+          objective_id: string;
+          owner_id: string | null;
+          title: string;
+          metric_kind: string;
+          unit: string | null;
+          currency: string | null;
+          direction: string;
+          baseline: number | null;
+          target: number;
+          due_on: string | null;
+          weight: number;
+          status: string;
+          revision: number;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          objective_id: string;
+          owner_id?: string | null;
+          title: string;
+          metric_kind: string;
+          unit?: string | null;
+          currency?: string | null;
+          direction: string;
+          baseline?: number | null;
+          target: number;
+          due_on?: string | null;
+          weight?: number;
+          status?: string;
+          revision?: number;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["key_results"]["Insert"]>;
+        Relationships: [];
+      };
+      project_skill_needs: {
+        Row: {
+          project_id: string;
+          skill_id: string;
+          min_level: number;
+        };
+        Insert: {
+          project_id: string;
+          skill_id: string;
+          min_level: number;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["project_skill_needs"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "project_skill_needs_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_skill_needs_skill_id_fkey";
+            columns: ["skill_id"];
+            isOneToOne: false;
+            referencedRelation: "skills";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      work_categories: {
+        Row: {
+          code: string;
+          label: string;
+          workflow_code: string;
+          position: number;
+        };
+        Insert: {
+          code: string;
+          label: string;
+          workflow_code: string;
+          position: number;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["work_categories"]["Insert"]
+        >;
+        Relationships: [];
       };
       daily_reports: {
         Row: {
@@ -171,6 +979,22 @@ export type Database = {
           },
         ];
       };
+      fx_rates: {
+        Row: {
+          currency: string;
+          rate_date: string;
+          eur_per_unit: number;
+          created_by: string | null;
+        };
+        Insert: {
+          currency: string;
+          rate_date: string;
+          eur_per_unit: number;
+          created_by?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["fx_rates"]["Insert"]>;
+        Relationships: [];
+      };
       project_assignments: {
         Row: {
           project_id: string;
@@ -207,6 +1031,36 @@ export type Database = {
             columns: ["assigned_by"];
             isOneToOne: false;
             referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      work_item_comments: {
+        Row: {
+          id: string;
+          work_item_id: string;
+          author_id: string | null;
+          author_name: string;
+          body: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          work_item_id: string;
+          author_id?: string | null;
+          author_name: string;
+          body: string;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["work_item_comments"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "work_item_comments_work_item_id_fkey";
+            columns: ["work_item_id"];
+            isOneToOne: false;
+            referencedRelation: "work_items";
             referencedColumns: ["id"];
           },
         ];
@@ -275,6 +1129,180 @@ export type Database = {
           },
         ];
       };
+      disciplinary_documents: {
+        Row: {
+          id: string;
+          case_id: string;
+          file_name: string;
+          storage_path: string;
+          mime_type: string;
+          file_size: number;
+          uploaded_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          case_id: string;
+          file_name: string;
+          storage_path: string;
+          mime_type: string;
+          file_size: number;
+          uploaded_by?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["disciplinary_documents"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      meetings: {
+        Row: {
+          id: string;
+          title: string;
+          starts_at: string;
+          duration_minutes: number;
+          place: string | null;
+          notes: string | null;
+          created_by: string | null;
+          cancelled_at: string | null;
+          revision: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          title: string;
+          starts_at: string;
+          duration_minutes: number;
+          place?: string | null;
+          notes?: string | null;
+          created_by?: string | null;
+          cancelled_at?: string | null;
+          revision?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["meetings"]["Insert"]>;
+        Relationships: [];
+      };
+      finance_entries: {
+        Row: {
+          id: string;
+          kind: string;
+          category: string;
+          stage: string;
+          amount: number;
+          currency: string;
+          entry_date: string;
+          due_date: string | null;
+          paid_on: string | null;
+          project_id: string | null;
+          description: string;
+          counterparty: string | null;
+          invoice_number: string | null;
+          created_by: string | null;
+          revision: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          kind: string;
+          category: string;
+          stage: string;
+          amount: number;
+          currency: string;
+          entry_date: string;
+          due_date?: string | null;
+          paid_on?: string | null;
+          project_id?: string | null;
+          description: string;
+          counterparty?: string | null;
+          invoice_number?: string | null;
+          created_by?: string | null;
+          revision?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["finance_entries"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "finance_entries_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      project_phase_deliverables: {
+        Row: {
+          id: string;
+          phase_id: string;
+          position: number;
+          title: string;
+          done: boolean;
+          evidence_note: string | null;
+          evidence_url: string | null;
+          done_by: string | null;
+          done_at: string | null;
+          revision: number;
+        };
+        Insert: {
+          id?: string;
+          phase_id: string;
+          position: number;
+          title: string;
+          done?: boolean;
+          evidence_note?: string | null;
+          evidence_url?: string | null;
+          done_by?: string | null;
+          done_at?: string | null;
+          revision?: number;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["project_phase_deliverables"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "project_phase_deliverables_phase_id_fkey";
+            columns: ["phase_id"];
+            isOneToOne: false;
+            referencedRelation: "project_phases";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      employee_costs: {
+        Row: {
+          profile_id: string;
+          monthly_cost: number;
+          currency: string;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          profile_id: string;
+          monthly_cost: number;
+          currency: string;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["employee_costs"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "employee_costs_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       attendance: {
         Row: {
           id: string;
@@ -303,6 +1331,156 @@ export type Database = {
           {
             foreignKeyName: "attendance_employee_id_fkey";
             columns: ["employee_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      finance_budgets: {
+        Row: {
+          id: string;
+          year: number;
+          project_id: string | null;
+          amount: number;
+          currency: string;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          year: number;
+          project_id?: string | null;
+          amount: number;
+          currency: string;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["finance_budgets"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "finance_budgets_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      disciplinary_leave_deductions: {
+        Row: {
+          case_id: string;
+          event_id: string;
+          employee_id: string | null;
+          employee_name: string;
+          days: number;
+          approved_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          case_id: string;
+          event_id: string;
+          employee_id?: string | null;
+          employee_name: string;
+          days: number;
+          approved_by?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["disciplinary_leave_deductions"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      finance_allocations: {
+        Row: {
+          entry_id: string;
+          project_id: string;
+          percent: number;
+        };
+        Insert: {
+          entry_id: string;
+          project_id: string;
+          percent: number;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["finance_allocations"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "finance_allocations_entry_id_fkey";
+            columns: ["entry_id"];
+            isOneToOne: false;
+            referencedRelation: "finance_entries";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "finance_allocations_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      project_phases: {
+        Row: {
+          id: string;
+          project_id: string;
+          position: number;
+          name: string;
+          status: string;
+          owner_id: string | null;
+          planned_start: string | null;
+          planned_end: string | null;
+          actual_start: string | null;
+          actual_end: string | null;
+          entry_criteria: string | null;
+          exit_criteria: string | null;
+          success_criteria: string | null;
+          dependencies: string | null;
+          risks: string | null;
+          status_reason: string | null;
+          revision: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          position: number;
+          name: string;
+          status?: string;
+          owner_id?: string | null;
+          planned_start?: string | null;
+          planned_end?: string | null;
+          actual_start?: string | null;
+          actual_end?: string | null;
+          entry_criteria?: string | null;
+          exit_criteria?: string | null;
+          success_criteria?: string | null;
+          dependencies?: string | null;
+          risks?: string | null;
+          status_reason?: string | null;
+          revision?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["project_phases"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "project_phases_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "project_phases_owner_id_fkey";
+            columns: ["owner_id"];
             isOneToOne: false;
             referencedRelation: "profiles";
             referencedColumns: ["id"];
@@ -362,6 +1540,88 @@ export type Database = {
           },
         ];
       };
+      project_phase_finance: {
+        Row: {
+          phase_id: string;
+          currency: string;
+          approved_budget: number | null;
+          actual_cost: number | null;
+        };
+        Insert: {
+          phase_id: string;
+          currency: string;
+          approved_budget?: number | null;
+          actual_cost?: number | null;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["project_phase_finance"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "project_phase_finance_phase_id_fkey";
+            columns: ["phase_id"];
+            isOneToOne: false;
+            referencedRelation: "project_phases";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      milestones: {
+        Row: {
+          id: string;
+          project_id: string;
+          phase_id: string | null;
+          title: string;
+          description: string | null;
+          owner_id: string | null;
+          planned_date: string | null;
+          actual_date: string | null;
+          status: string;
+          status_note: string | null;
+          revision: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          phase_id?: string | null;
+          title: string;
+          description?: string | null;
+          owner_id?: string | null;
+          planned_date?: string | null;
+          actual_date?: string | null;
+          status?: string;
+          status_note?: string | null;
+          revision?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["milestones"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "milestones_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "milestones_phase_id_fkey";
+            columns: ["phase_id"];
+            isOneToOne: false;
+            referencedRelation: "project_phases";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "milestones_owner_id_fkey";
+            columns: ["owner_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       profiles: {
         Row: {
           id: string;
@@ -404,6 +1664,586 @@ export type Database = {
           },
         ];
       };
+      invoice_settings: {
+        Row: {
+          id: number;
+          legal_name: string | null;
+          address: string | null;
+          tax_id: string | null;
+          vat_id: string | null;
+          bank_name: string | null;
+          iban: string | null;
+          bic: string | null;
+          email: string | null;
+          phone: string | null;
+          number_prefix: string;
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          id?: number;
+          legal_name?: string | null;
+          address?: string | null;
+          tax_id?: string | null;
+          vat_id?: string | null;
+          bank_name?: string | null;
+          iban?: string | null;
+          bic?: string | null;
+          email?: string | null;
+          phone?: string | null;
+          number_prefix?: string;
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["invoice_settings"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      allocations: {
+        Row: {
+          id: string;
+          profile_id: string;
+          project_id: string;
+          percent: number;
+          starts_on: string;
+          ends_on: string;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          profile_id: string;
+          project_id: string;
+          percent: number;
+          starts_on: string;
+          ends_on: string;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["allocations"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "allocations_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "allocations_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      crm_subscriptions: {
+        Row: {
+          id: string;
+          customer_id: string;
+          plan_id: string;
+          price_monthly: number;
+          currency: string;
+          started_on: string;
+          ended_on: string | null;
+          end_reason: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          customer_id: string;
+          plan_id: string;
+          price_monthly: number;
+          currency: string;
+          started_on: string;
+          ended_on?: string | null;
+          end_reason?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["crm_subscriptions"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "crm_subscriptions_customer_id_fkey";
+            columns: ["customer_id"];
+            isOneToOne: false;
+            referencedRelation: "crm_customers";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "crm_subscriptions_plan_id_fkey";
+            columns: ["plan_id"];
+            isOneToOne: false;
+            referencedRelation: "crm_plans";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      work_item_criteria: {
+        Row: {
+          id: string;
+          work_item_id: string;
+          title: string;
+          mandatory: boolean;
+          met: boolean;
+          met_by: string | null;
+          met_at: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          work_item_id: string;
+          title: string;
+          mandatory?: boolean;
+          met?: boolean;
+          met_by?: string | null;
+          met_at?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["work_item_criteria"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "work_item_criteria_work_item_id_fkey";
+            columns: ["work_item_id"];
+            isOneToOne: false;
+            referencedRelation: "work_items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      roadmap_baselines: {
+        Row: {
+          id: string;
+          project_id: string;
+          version: number;
+          snapshot: Json;
+          reason: string | null;
+          approved_by: string | null;
+          approved_by_name: string;
+          approved_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          version: number;
+          snapshot: Json;
+          reason?: string | null;
+          approved_by?: string | null;
+          approved_by_name: string;
+          approved_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["roadmap_baselines"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "roadmap_baselines_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      business_events: {
+        Row: {
+          id: string;
+          entity_type: string;
+          entity_id: string;
+          action: string;
+          actor_id: string | null;
+          actor_name: string;
+          reason: string | null;
+          details: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          entity_type: string;
+          entity_id: string;
+          action: string;
+          actor_id?: string | null;
+          actor_name: string;
+          reason?: string | null;
+          details: Json;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["business_events"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      finance_scenarios: {
+        Row: {
+          id: string;
+          name: string;
+          project_id: string | null;
+          currency: string;
+          horizon: number;
+          assumptions: Json;
+          variants: Json;
+          archived: boolean;
+          created_by: string | null;
+          revision: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          project_id?: string | null;
+          currency: string;
+          horizon: number;
+          assumptions: Json;
+          variants: Json;
+          archived?: boolean;
+          created_by?: string | null;
+          revision?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["finance_scenarios"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "finance_scenarios_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      team_members: {
+        Row: {
+          team_id: string;
+          profile_id: string;
+        };
+        Insert: {
+          team_id: string;
+          profile_id: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["team_members"]["Insert"]>;
+        Relationships: [];
+      };
+      finance_payments: {
+        Row: {
+          id: string;
+          entry_id: string;
+          amount: number;
+          paid_on: string;
+          note: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          entry_id: string;
+          amount: number;
+          paid_on: string;
+          note?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["finance_payments"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      work_item_dependencies: {
+        Row: {
+          work_item_id: string;
+          depends_on_id: string;
+        };
+        Insert: {
+          work_item_id: string;
+          depends_on_id: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["work_item_dependencies"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "work_item_dependencies_work_item_id_fkey";
+            columns: ["work_item_id"];
+            isOneToOne: false;
+            referencedRelation: "work_items";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "work_item_dependencies_depends_on_id_fkey";
+            columns: ["depends_on_id"];
+            isOneToOne: false;
+            referencedRelation: "work_items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      crm_customers: {
+        Row: {
+          id: string;
+          name: string;
+          lead_id: string | null;
+          market_id: string | null;
+          campaign_id: string | null;
+          since: string;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          lead_id?: string | null;
+          market_id?: string | null;
+          campaign_id?: string | null;
+          since: string;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["crm_customers"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "crm_customers_market_id_fkey";
+            columns: ["market_id"];
+            isOneToOne: false;
+            referencedRelation: "crm_markets";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      hr_cases: {
+        Row: {
+          id: string;
+          kind: string;
+          source_id: string;
+          employee_id: string | null;
+          employee_name: string;
+          created_by: string | null;
+          state: string;
+          stage: string;
+          hr_decision: string | null;
+          director_decision: string | null;
+          revision: number;
+          details: Json;
+          created_at: string;
+          updated_at: string;
+          equipment_return: Json | null;
+        };
+        Insert: {
+          id?: string;
+          kind: string;
+          source_id: string;
+          employee_id?: string | null;
+          employee_name: string;
+          created_by?: string | null;
+          state?: string;
+          stage?: string;
+          hr_decision?: string | null;
+          director_decision?: string | null;
+          revision?: number;
+          details: Json;
+          created_at?: string;
+          updated_at?: string;
+          equipment_return?: Json | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["hr_cases"]["Insert"]>;
+        Relationships: [];
+      };
+      objectives: {
+        Row: {
+          id: string;
+          period_id: string;
+          parent_id: string | null;
+          level: string;
+          department_id: string | null;
+          project_id: string | null;
+          owner_id: string | null;
+          title: string;
+          description: string | null;
+          status: string;
+          confidence: number | null;
+          approved_by: string | null;
+          approved_at: string | null;
+          closed_reason: string | null;
+          revision: number;
+          created_by: string | null;
+          created_at: string;
+          updated_at: string;
+          dependencies: string | null;
+        };
+        Insert: {
+          id?: string;
+          period_id: string;
+          parent_id?: string | null;
+          level: string;
+          department_id?: string | null;
+          project_id?: string | null;
+          owner_id?: string | null;
+          title: string;
+          description?: string | null;
+          status?: string;
+          confidence?: number | null;
+          approved_by?: string | null;
+          approved_at?: string | null;
+          closed_reason?: string | null;
+          revision?: number;
+          created_by?: string | null;
+          created_at?: string;
+          updated_at?: string;
+          dependencies?: string | null;
+        };
+        Update: Partial<Database["public"]["Tables"]["objectives"]["Insert"]>;
+        Relationships: [];
+      };
+      work_workflows: {
+        Row: {
+          code: string;
+          statuses: string[];
+        };
+        Insert: {
+          code: string;
+          statuses: string[];
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["work_workflows"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      lifecycle_template_phases: {
+        Row: {
+          id: string;
+          template_id: string;
+          position: number;
+          name: string;
+          deliverables: string[];
+        };
+        Insert: {
+          id?: string;
+          template_id: string;
+          position: number;
+          name: string;
+          deliverables: string[];
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["lifecycle_template_phases"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      meeting_participants: {
+        Row: {
+          meeting_id: string;
+          profile_id: string;
+        };
+        Insert: {
+          meeting_id: string;
+          profile_id: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["meeting_participants"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      hr_case_events: {
+        Row: {
+          id: string;
+          case_id: string;
+          actor_id: string | null;
+          actor_name: string;
+          action: string;
+          actor_role: string;
+          comment: string | null;
+          snapshot: Json;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          case_id: string;
+          actor_id?: string | null;
+          actor_name: string;
+          action: string;
+          actor_role?: string;
+          comment?: string | null;
+          snapshot: Json;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["hr_case_events"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      work_schedules: {
+        Row: {
+          profile_id: string;
+          weekly_hours: number;
+          work_days: number[];
+          updated_by: string | null;
+          updated_at: string;
+        };
+        Insert: {
+          profile_id: string;
+          weekly_hours: number;
+          work_days: number[];
+          updated_by?: string | null;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["work_schedules"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "work_schedules_profile_id_fkey";
+            columns: ["profile_id"];
+            isOneToOne: false;
+            referencedRelation: "profiles";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      crm_plans: {
+        Row: {
+          id: string;
+          project_id: string;
+          market_id: string | null;
+          name: string;
+          price_monthly: number;
+          currency: string;
+          active: boolean;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          project_id: string;
+          market_id?: string | null;
+          name: string;
+          price_monthly: number;
+          currency: string;
+          active?: boolean;
+          created_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["crm_plans"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "crm_plans_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "crm_plans_market_id_fkey";
+            columns: ["market_id"];
+            isOneToOne: false;
+            referencedRelation: "crm_markets";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
       projects: {
         Row: {
           id: string;
@@ -415,6 +2255,8 @@ export type Database = {
           updated_at: string;
           detailed_description: string | null;
           monthly_progress: Json;
+          project_type: string;
+          type_confirmed: boolean;
         };
         Insert: {
           id?: string;
@@ -426,6 +2268,8 @@ export type Database = {
           updated_at?: string;
           detailed_description?: string | null;
           monthly_progress?: Json;
+          project_type?: string;
+          type_confirmed?: boolean;
         };
         Update: Partial<Database["public"]["Tables"]["projects"]["Insert"]>;
         Relationships: [
@@ -482,6 +2326,82 @@ export type Database = {
           },
         ];
       };
+      work_item_attachments: {
+        Row: {
+          id: string;
+          work_item_id: string;
+          file_name: string;
+          storage_path: string;
+          mime: string;
+          size_bytes: number;
+          uploaded_by: string | null;
+          uploader_name: string;
+          created_at: string;
+        };
+        Insert: {
+          id: string;
+          work_item_id: string;
+          file_name: string;
+          storage_path: string;
+          mime: string;
+          size_bytes: number;
+          uploaded_by?: string | null;
+          uploader_name: string;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["work_item_attachments"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "work_item_attachments_work_item_id_fkey";
+            columns: ["work_item_id"];
+            isOneToOne: false;
+            referencedRelation: "work_items";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      invoice_counters: {
+        Row: {
+          year: number;
+          last_number: number;
+        };
+        Insert: {
+          year: number;
+          last_number?: number;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["invoice_counters"]["Insert"]
+        >;
+        Relationships: [];
+      };
+      strategy_periods: {
+        Row: {
+          id: string;
+          kind: string;
+          label: string;
+          starts_on: string;
+          ends_on: string;
+          parent_id: string | null;
+          created_by: string | null;
+          created_at: string;
+        };
+        Insert: {
+          id?: string;
+          kind: string;
+          label: string;
+          starts_on: string;
+          ends_on: string;
+          parent_id?: string | null;
+          created_by?: string | null;
+          created_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["strategy_periods"]["Insert"]
+        >;
+        Relationships: [];
+      };
       company_settings: {
         Row: {
           id: number;
@@ -517,6 +2437,119 @@ export type Database = {
         };
         Update: Partial<Database["public"]["Tables"]["departments"]["Insert"]>;
         Relationships: [];
+      };
+      management_decisions: {
+        Row: {
+          id: string;
+          title: string;
+          context: string;
+          alternatives: string | null;
+          financial_impact: number | null;
+          currency: string | null;
+          project_id: string | null;
+          owner_id: string | null;
+          evidence_url: string | null;
+          status: string;
+          decision_note: string | null;
+          decided_by: string | null;
+          decided_on: string | null;
+          created_by: string | null;
+          revision: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          title: string;
+          context: string;
+          alternatives?: string | null;
+          financial_impact?: number | null;
+          currency?: string | null;
+          project_id?: string | null;
+          owner_id?: string | null;
+          evidence_url?: string | null;
+          status?: string;
+          decision_note?: string | null;
+          decided_by?: string | null;
+          decided_on?: string | null;
+          created_by?: string | null;
+          revision?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<
+          Database["public"]["Tables"]["management_decisions"]["Insert"]
+        >;
+        Relationships: [
+          {
+            foreignKeyName: "management_decisions_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+        ];
+      };
+      crm_leads: {
+        Row: {
+          id: string;
+          name: string;
+          contact_name: string | null;
+          email: string | null;
+          phone: string | null;
+          project_id: string | null;
+          market_id: string | null;
+          campaign_id: string | null;
+          owner_id: string | null;
+          stage: string;
+          value_monthly: number | null;
+          currency: string;
+          next_step: string | null;
+          next_step_on: string | null;
+          lost_reason: string | null;
+          closed_on: string | null;
+          revision: number;
+          created_at: string;
+          updated_at: string;
+        };
+        Insert: {
+          id?: string;
+          name: string;
+          contact_name?: string | null;
+          email?: string | null;
+          phone?: string | null;
+          project_id?: string | null;
+          market_id?: string | null;
+          campaign_id?: string | null;
+          owner_id?: string | null;
+          stage?: string;
+          value_monthly?: number | null;
+          currency?: string;
+          next_step?: string | null;
+          next_step_on?: string | null;
+          lost_reason?: string | null;
+          closed_on?: string | null;
+          revision?: number;
+          created_at?: string;
+          updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["crm_leads"]["Insert"]>;
+        Relationships: [
+          {
+            foreignKeyName: "crm_leads_project_id_fkey";
+            columns: ["project_id"];
+            isOneToOne: false;
+            referencedRelation: "projects";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "crm_leads_market_id_fkey";
+            columns: ["market_id"];
+            isOneToOne: false;
+            referencedRelation: "crm_markets";
+            referencedColumns: ["id"];
+          },
+        ];
       };
     };
     Views: {};
