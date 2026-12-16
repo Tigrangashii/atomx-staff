@@ -369,23 +369,58 @@ async function checkIn() {
     check_in: new Date().toISOString(),
   });
   saving.value = false;
-  if (error) errorMessage.value = error.message;
+  // Already clocked in from another device: show that record instead.
+  if (error?.code === "23505") {
+    await load();
+    errorMessage.value = ALREADY_RECORDED;
+  } else if (error) errorMessage.value = error.message;
   else await load();
 }
+
+const ALREADY_RECORDED =
+  "Ky hap është regjistruar tashmë nga një pajisje tjetër. Ora e parë u ruajt.";
 
 async function setTime(field: TimeField) {
   if (!current.value) return;
   saving.value = true;
   errorMessage.value = "";
-  const { error } = await supabase
+  // Writes only an empty field, so an out-of-date screen (the phone recorded it
+  // first) can never replace the time that is already there.
+  const { data, error } = await supabase
     .from("attendance")
     .update({ [field]: new Date().toISOString() } as Partial<
       Record<TimeField, string>
     >)
-    .eq("id", current.value.id);
+    .eq("id", current.value.id)
+    .is(field, null)
+    .select("id");
   saving.value = false;
   if (error) errorMessage.value = error.message;
-  else await load();
+  else {
+    await load();
+    if (!data?.length) errorMessage.value = ALREADY_RECORDED;
+  }
+}
+
+/** Picks up what another device recorded when this screen is looked at again. */
+async function refreshOwnDay() {
+  if (document.visibilityState !== "visible" || loading.value || saving.value)
+    return;
+  const version = loadVersion;
+  const { data: authData } = await supabase.auth.getSession();
+  const userId = authData.session?.user.id;
+  if (!userId) return;
+  const { data, error } = await supabase
+    .from("attendance")
+    .select(
+      "id, employee_id, work_date, check_in, break_out, break_in, check_out, notes",
+    )
+    .eq("employee_id", userId)
+    .eq("work_date", today)
+    .maybeSingle();
+  // A newer load or a click in progress wins.
+  if (!error && version === loadVersion && !saving.value)
+    current.value = data as Attendance | null;
 }
 
 function status(record: Attendance | null) {
@@ -396,7 +431,11 @@ function status(record: Attendance | null) {
   return "Në punë";
 }
 
-onMounted(load);
+onMounted(() => {
+  void load();
+  document.addEventListener("visibilitychange", refreshOwnDay);
+  window.addEventListener("focus", refreshOwnDay);
+});
 
 watch(
   [reviewModalOpen, () => filters.workDate, () => filters.employeeId],
@@ -418,6 +457,8 @@ watch(
   },
 );
 onBeforeUnmount(() => {
+  document.removeEventListener("visibilitychange", refreshOwnDay);
+  window.removeEventListener("focus", refreshOwnDay);
   ++loadVersion;
   ++dailyVersion;
   ++monthlyVersion;
