@@ -38,6 +38,26 @@ definePageMeta({ middleware: ["auth", "permissions"] });
 const route = useRoute();
 const supabase = useSupabaseClient();
 const projectId = String(route.params.id);
+// Templates depend on the project type, so reload the lifecycle when it changes.
+const lifecycleKey = ref(0);
+// One thing at a time. The tab lives in the URL so a link or reload keeps it.
+const router = useRouter();
+const TABS = [
+  { value: "tasks", label: "Detyrat", icon: "i-lucide-square-kanban" },
+  { value: "plan", label: "Plani", icon: "i-lucide-route" },
+  { value: "files", label: "Dokumentet", icon: "i-lucide-folder" },
+  { value: "about", label: "Detajet", icon: "i-lucide-info" },
+];
+const tab = computed({
+  // A link to a task always lands on the board.
+  get: () =>
+    !route.query.task && TABS.some((t) => t.value === route.query.tab)
+      ? String(route.query.tab)
+      : "tasks",
+  set: (value: string) => {
+    router.replace({ query: { tab: value } });
+  },
+});
 const project = ref<Project | null>(null);
 const folders = ref<Folder[]>([]);
 const files = ref<ProjectFile[]>([]);
@@ -63,6 +83,7 @@ const editingDescription = ref(false);
 const savingDescription = ref(false);
 const detailedDescription = ref("");
 const errorMessage = ref("");
+useFeedbackToast(null, errorMessage);
 const assignModalOpen = ref(false);
 const assignableUsers = ref<AssignableUser[]>([]);
 const projectMembers = ref<ProjectMember[]>([]);
@@ -605,233 +626,262 @@ onMounted(loadWorkspace);
       </div>
     </div>
 
-    <UAlert
-      v-if="errorMessage"
-      color="error"
-      variant="subtle"
-      title="Gabim"
-      :description="errorMessage"
+    <UTabs
+      v-model="tab"
+      :items="TABS"
+      :content="false"
+      variant="link"
+      class="w-full"
     />
 
-    <UCard v-if="project">
-      <template #header>
-        <div class="flex items-center justify-between gap-3">
-          <h3 class="font-semibold">Përshkrimi i detajuar i projektit</h3>
+    <!-- v-show keeps each tab loaded, so switching is instant. -->
+    <div v-show="tab === 'tasks'">
+      <WorkBoard v-if="project" :project-id="projectId" />
+    </div>
 
-          <div v-if="isOwner" class="flex gap-2">
-            <UButton
-              v-if="!editingDescription && isOwner"
-              size="sm"
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-pencil"
-              label="Edito"
-              @click="editingDescription = true"
-            />
+    <div v-show="tab === 'plan'" class="space-y-6">
+      <ProjectsRoadmap v-if="project" :project-id="projectId" />
+      <ProjectsLifecycle
+        v-if="project"
+        :key="lifecycleKey"
+        :project-id="projectId"
+      />
+    </div>
 
-            <template v-else>
+    <div v-show="tab === 'files'">
+      <UCard>
+        <template #header>
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <div class="flex items-start gap-3">
               <UButton
-                size="sm"
+                v-if="currentFolder"
                 color="neutral"
-                variant="ghost"
-                label="Anulo"
-                @click="
-                  detailedDescription = project?.detailed_description || '';
-                  editingDescription = false;
-                "
+                variant="outline"
+                icon="i-lucide-arrow-left"
+                aria-label="Kthehu"
+                :title="backTooltip"
+                @click="goBackFolder"
               />
+
+              <div>
+                <h3 class="font-semibold">
+                  {{ currentFolder?.name || "Materialet e projektit" }}
+                </h3>
+                <p class="text-sm text-muted">
+                  Folderat dhe dokumentet e ruajtura në këtë projekt.
+                </p>
+              </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
               <UButton
-                size="sm"
-                label="Ruaj"
-                :loading="savingDescription"
-                @click="saveDescription"
+                v-if="canContributeMaterials"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-folder-plus"
+                label="Shto folder"
+                class="cursor-pointer"
+                @click="modalOpen = true"
               />
-            </template>
-          </div>
-        </div>
-      </template>
 
-      <div v-if="editingDescription && isOwner">
-        <UTextarea
-          v-model="detailedDescription"
-          class="w-full"
-          :rows="8"
-          autofocus
-          placeholder="Shkruaj përshkrimin e detajuar të projektit..."
-        />
-        <p class="mt-2 text-xs text-muted">
-          Mund ta ndryshosh dhe ta ruash këtë përshkrim sa herë të dëshirosh.
-        </p>
-      </div>
-
-      <p v-else class="whitespace-pre-wrap text-sm leading-6 text-muted">
-        {{ project.detailed_description || "Nuk ka përshkrim të detajuar." }}
-      </p>
-    </UCard>
-
-    <UCard>
-      <template #header>
-        <div class="flex flex-wrap items-center justify-between gap-3">
-          <div class="flex items-start gap-3">
-            <UButton
-              v-if="currentFolder"
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-arrow-left"
-              aria-label="Kthehu"
-              :title="backTooltip"
-              @click="goBackFolder"
-            />
-
-            <div>
-              <h3 class="font-semibold">
-                {{ currentFolder?.name || "Materialet e projektit" }}
-              </h3>
-              <p class="text-sm text-muted">
-                Folderat dhe dokumentet e ruajtura në këtë projekt.
-              </p>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2">
-            <UButton
-              v-if="canContributeMaterials"
-              color="neutral"
-              variant="outline"
-              icon="i-lucide-folder-plus"
-              label="Shto folder"
-              class="cursor-pointer"
-              @click="modalOpen = true"
-            />
-
-            <label
-              v-if="canContributeMaterials"
-              class="inline-flex cursor-pointer items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-white"
-            >
-              <UIcon name="i-lucide-upload" />
-              {{ uploading ? "Duke u ngarkuar..." : uploadLabel }}
-              <input
-                class="hidden"
-                type="file"
-                :disabled="uploading"
-                @change="handleFileChange"
-              />
-            </label>
-          </div>
-        </div>
-      </template>
-
-      <div v-if="loading" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-        <USkeleton v-for="i in 3" :key="i" class="h-28" />
-      </div>
-
-      <div v-else class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <div
-          v-for="folder in visibleFolders"
-          :key="folder.id"
-          class="group cursor-pointer rounded-lg border border-default p-4 transition hover:border-primary"
-          role="button"
-          tabindex="0"
-          @click="openFolder(folder)"
-          @keydown.enter.prevent="openFolder(folder)"
-          @keydown.space.prevent="openFolder(folder)"
-        >
-          <div class="flex w-full items-center gap-3 text-left">
-            <UIcon name="i-lucide-folder" class="size-8 text-primary" />
-            <div class="min-w-0 flex-1">
-              <p class="truncate font-medium text-highlighted">
-                {{ folder.name }}
-              </p>
-              <p
-                class="mt-2 inline-flex max-w-full rounded-md border border-primary/20 bg-primary/5 px-2 py-1 text-xs text-muted"
+              <label
+                v-if="canContributeMaterials"
+                class="inline-flex cursor-pointer items-center gap-2 rounded-md bg-primary px-3 py-2 text-sm font-medium text-white"
               >
-                <span class="truncate">
-                  Created by {{ displayPerson(folder.creator) }} |
-                  {{ formatDate(folder.created_at) }}
-                </span>
-              </p>
+                <UIcon name="i-lucide-upload" />
+                {{ uploading ? "Duke u ngarkuar..." : uploadLabel }}
+                <input
+                  class="hidden"
+                  type="file"
+                  :disabled="uploading"
+                  @change="handleFileChange"
+                />
+              </label>
             </div>
           </div>
+        </template>
 
-          <UButton
-            v-if="canDeleteFolder(folder)"
-            class="mt-3"
-            size="xs"
-            color="error"
-            variant="outline"
-            icon="i-lucide-trash-2"
-            label="Delete folder"
-            @click.stop="askRemoveFolder(folder)"
-          />
+        <div v-if="loading" class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <USkeleton v-for="i in 3" :key="i" class="h-28" />
         </div>
 
-        <div
-          v-for="file in visibleFiles"
-          :key="file.id"
-          class="rounded-lg border border-default p-4"
-        >
-          <div class="flex items-start gap-3">
-            <UIcon
-              name="i-lucide-file-text"
-              class="size-8 shrink-0 text-primary"
-            />
-
-            <div class="min-w-0 flex-1">
-              <p class="truncate font-medium text-highlighted">
-                {{ file.file_name }}
-              </p>
-              <p class="text-xs text-muted">
-                {{ file.mime_type || "Dokument" }} ·
-                {{ formatSize(file.file_size) }}
-              </p>
-              <p
-                class="mt-2 inline-flex max-w-full rounded-md border border-primary/20 bg-primary/5 px-2 py-1 text-xs text-muted"
-              >
-                <span class="truncate">
-                  Upload by {{ displayPerson(file.uploader) }} |
-                  {{ formatDate(file.created_at) }}
-                </span>
-              </p>
+        <div v-else class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            v-for="folder in visibleFolders"
+            :key="folder.id"
+            class="group cursor-pointer rounded-lg border border-default p-4 transition hover:border-primary"
+            role="button"
+            tabindex="0"
+            @click="openFolder(folder)"
+            @keydown.enter.prevent="openFolder(folder)"
+            @keydown.space.prevent="openFolder(folder)"
+          >
+            <div class="flex w-full items-center gap-3 text-left">
+              <UIcon name="i-lucide-folder" class="size-8 text-primary" />
+              <div class="min-w-0 flex-1">
+                <p class="truncate font-medium text-highlighted">
+                  {{ folder.name }}
+                </p>
+                <p
+                  class="mt-2 inline-flex max-w-full rounded-md border border-primary/20 bg-primary/5 px-2 py-1 text-xs text-muted"
+                >
+                  <span class="truncate">
+                    Created by {{ displayPerson(folder.creator) }} |
+                    {{ formatDate(folder.created_at) }}
+                  </span>
+                </p>
+              </div>
             </div>
-          </div>
 
-          <div class="mt-3 flex gap-2">
             <UButton
-              size="xs"
-              color="neutral"
-              variant="outline"
-              label="Shiko"
-              icon="i-lucide-eye"
-              @click="previewFile(file)"
-            />
-            <UButton
-              size="xs"
-              color="neutral"
-              variant="ghost"
-              icon="i-lucide-download"
-              aria-label="Shkarko"
-              @click="openFile(file, true)"
-            />
-            <UButton
-              v-if="canDeleteFile(file)"
+              v-if="canDeleteFolder(folder)"
+              class="mt-3"
               size="xs"
               color="error"
-              variant="ghost"
+              variant="outline"
               icon="i-lucide-trash-2"
-              aria-label="Fshi"
-              @click="askRemoveFile(file)"
+              label="Delete folder"
+              @click.stop="askRemoveFolder(folder)"
             />
           </div>
+
+          <div
+            v-for="file in visibleFiles"
+            :key="file.id"
+            class="rounded-lg border border-default p-4"
+          >
+            <div class="flex items-start gap-3">
+              <UIcon
+                name="i-lucide-file-text"
+                class="size-8 shrink-0 text-primary"
+              />
+
+              <div class="min-w-0 flex-1">
+                <p class="truncate font-medium text-highlighted">
+                  {{ file.file_name }}
+                </p>
+                <p class="text-xs text-muted">
+                  {{ file.mime_type || "Dokument" }} ·
+                  {{ formatSize(file.file_size) }}
+                </p>
+                <p
+                  class="mt-2 inline-flex max-w-full rounded-md border border-primary/20 bg-primary/5 px-2 py-1 text-xs text-muted"
+                >
+                  <span class="truncate">
+                    Upload by {{ displayPerson(file.uploader) }} |
+                    {{ formatDate(file.created_at) }}
+                  </span>
+                </p>
+              </div>
+            </div>
+
+            <div class="mt-3 flex gap-2">
+              <UButton
+                size="xs"
+                color="neutral"
+                variant="outline"
+                label="Shiko"
+                icon="i-lucide-eye"
+                @click="previewFile(file)"
+              />
+              <UButton
+                size="xs"
+                color="neutral"
+                variant="ghost"
+                icon="i-lucide-download"
+                aria-label="Shkarko"
+                @click="openFile(file, true)"
+              />
+              <UButton
+                v-if="canDeleteFile(file)"
+                size="xs"
+                color="error"
+                variant="ghost"
+                icon="i-lucide-trash-2"
+                aria-label="Fshi"
+                @click="askRemoveFile(file)"
+              />
+            </div>
+          </div>
+
+          <div
+            v-if="!visibleFolders.length && !visibleFiles.length"
+            class="col-span-full rounded-lg border border-dashed border-default p-10 text-center text-muted"
+          >
+            Ky folder është bosh. Shto një folder ose ngarko dokument.
+          </div>
+        </div>
+      </UCard>
+    </div>
+
+    <div v-show="tab === 'about'" class="space-y-6">
+      <UCard v-if="project">
+        <template #header>
+          <div class="flex items-center justify-between gap-3">
+            <h3 class="font-semibold">Përshkrimi i detajuar i projektit</h3>
+
+            <div v-if="isOwner" class="flex gap-2">
+              <UButton
+                v-if="!editingDescription && isOwner"
+                size="sm"
+                color="neutral"
+                variant="outline"
+                icon="i-lucide-pencil"
+                label="Edito"
+                @click="editingDescription = true"
+              />
+
+              <template v-else>
+                <UButton
+                  size="sm"
+                  color="neutral"
+                  variant="ghost"
+                  label="Anulo"
+                  @click="
+                    detailedDescription = project?.detailed_description || '';
+                    editingDescription = false;
+                  "
+                />
+                <UButton
+                  size="sm"
+                  label="Ruaj"
+                  :loading="savingDescription"
+                  @click="saveDescription"
+                />
+              </template>
+            </div>
+          </div>
+        </template>
+
+        <div v-if="editingDescription && isOwner">
+          <UTextarea
+            v-model="detailedDescription"
+            class="w-full"
+            :rows="8"
+            autofocus
+            placeholder="Shkruaj përshkrimin e detajuar të projektit..."
+          />
+          <p class="mt-2 text-xs text-muted">
+            Mund ta ndryshosh dhe ta ruash këtë përshkrim sa herë të dëshirosh.
+          </p>
         </div>
 
-        <div
-          v-if="!visibleFolders.length && !visibleFiles.length"
-          class="col-span-full rounded-lg border border-dashed border-default p-10 text-center text-muted"
-        >
-          Ky folder është bosh. Shto një folder ose ngarko dokument.
-        </div>
-      </div>
-    </UCard>
+        <p v-else class="whitespace-pre-wrap text-sm leading-6 text-muted">
+          {{ project.detailed_description || "Nuk ka përshkrim të detajuar." }}
+        </p>
+      </UCard>
+
+      <ProjectsClassification
+        v-if="project"
+        :project-id="projectId"
+        @type-changed="lifecycleKey++"
+      />
+      <ProjectsContract
+        v-if="project"
+        :key="`contract-${lifecycleKey}`"
+        :project-id="projectId"
+      />
+    </div>
 
     <UModal v-model:open="modalOpen" title="Shto folder">
       <template #body>

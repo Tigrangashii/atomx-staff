@@ -30,6 +30,7 @@ const holidays = ref<OfficialHoliday[]>([]);
 const role = ref<Role>("user");
 const loading = ref(true);
 const errorMessage = ref("");
+useFeedbackToast(null, errorMessage);
 const selectedRequest = ref<LeaveRequest | null>(null);
 const detailsModalOpen = ref(false);
 const holidayModalOpen = ref(false);
@@ -320,13 +321,6 @@ onMounted(load);
         />
       </div>
     </div>
-    <UAlert
-      v-if="errorMessage"
-      color="error"
-      variant="subtle"
-      title="Gabim"
-      :description="errorMessage"
-    />
 
     <UCard>
       <div class="grid gap-4 md:grid-cols-2">

@@ -6,12 +6,20 @@ export default defineNuxtConfig({
   supabase: {
     redirect: false,
     redirectOptions: {
+      // Required by the module types; inactive while redirect is false.
+      login: "/login",
       callback: "/auth/confirm",
     },
   },
   css: ["~/assets/css/main.css"],
   runtimeConfig: {
     supabaseServiceRoleKey: "",
+    openrouterApiKey:
+      process.env.OPENROUTER_API_KEY ||
+      process.env.NUXT_OPENROUTER_API_KEY ||
+      "",
+    openrouterModel:
+      process.env.OPENROUTER_MODEL || process.env.NUXT_OPENROUTER_MODEL || "",
     brevoApiKey:
       process.env.BREVO_API_KEY || process.env.NUXT_BREVO_API_KEY || "",
     brevoSenderEmail:

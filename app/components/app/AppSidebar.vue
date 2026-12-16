@@ -2,14 +2,32 @@
 const supabase = useSupabaseClient();
 const role = ref<"owner" | "manager" | "user">("user");
 const hasAssignedProjects = ref(false);
+const hasObjectives = ref(false);
+const hasLeads = ref(false);
+const hasRisks = ref(false);
 const settingsOpen = ref(false);
 
 const navigation = computed(() => [
   { label: "Dashboard", icon: "i-lucide-layout-dashboard", to: "/" },
+  ...(role.value === "owner"
+    ? [
+        {
+          label: "Menaxhimi",
+          icon: "i-lucide-gauge-circle",
+          to: "/management",
+        },
+        { label: "AXI", icon: "i-lucide-sparkles", to: "/assistant" },
+      ]
+    : []),
+  { label: "Hapësira ime", icon: "i-lucide-list-checks", to: "/my-work" },
+  ...(role.value === "owner" || hasObjectives.value
+    ? [{ label: "Strategjia", icon: "i-lucide-target", to: "/strategy" }]
+    : []),
   ...(role.value === "owner" || role.value === "manager"
     ? [{ label: "Stafi", icon: "i-lucide-users", to: "/staff" }]
     : []),
   { label: "Pushimet", icon: "i-lucide-calendar-days", to: "/leaves" },
+  { label: "Takimet", icon: "i-lucide-calendar-clock", to: "/meetings" },
   { label: "Kërkesa për pajisje", icon: "i-lucide-laptop", to: "/equipment" },
   { label: "Raport ditor", icon: "i-lucide-clipboard-list", to: "/reports" },
   ...(role.value === "owner" || role.value === "manager"
@@ -24,10 +42,125 @@ const navigation = computed(() => [
   ...(role.value === "owner" ||
   role.value === "manager" ||
   hasAssignedProjects.value
-    ? [{ label: "Projektet", icon: "i-lucide-folder-kanban", to: "/projects" }]
+    ? [
+        { label: "Projektet", icon: "i-lucide-folder-kanban", to: "/projects" },
+        { label: "Roadmap", icon: "i-lucide-route", to: "/roadmap" },
+      ]
+    : []),
+  ...(role.value === "owner" || role.value === "manager"
+    ? [{ label: "Kapaciteti", icon: "i-lucide-gauge", to: "/capacity" }]
+    : []),
+  ...(role.value === "owner"
+    ? [
+        { label: "Financat", icon: "i-lucide-wallet", to: "/finance" },
+        { label: "Faturat", icon: "i-lucide-receipt", to: "/invoices" },
+      ]
+    : []),
+  ...(role.value === "owner" || hasLeads.value
+    ? [{ label: "Shitjet", icon: "i-lucide-handshake", to: "/commercial" }]
+    : []),
+  ...(role.value === "owner" || hasRisks.value
+    ? [{ label: "Rreziqet", icon: "i-lucide-shield-alert", to: "/risks" }]
     : []),
   { label: "Hyrje / Dalje", icon: "i-lucide-clock-3", to: "/attendance" },
 ]);
+
+// The Director has many pages, so his menu is shorter: a few pages on top and
+// the rest in groups that open and close. HR and employees keep the flat list.
+type Item = { label: string; icon: string; to: string };
+type Group = { key: string; label: string; icon: string; items: Item[] };
+const isOwner = computed(() => role.value === "owner");
+const OWNER_MENU: (Item | Group)[] = [
+  { label: "Dashboard", icon: "i-lucide-layout-dashboard", to: "/" },
+  { label: "AXI", icon: "i-lucide-sparkles", to: "/assistant" },
+  { label: "Hapësira ime", icon: "i-lucide-list-checks", to: "/my-work" },
+  { label: "Takimet", icon: "i-lucide-calendar-clock", to: "/meetings" },
+  { label: "Projektet", icon: "i-lucide-folder-kanban", to: "/projects" },
+  {
+    key: "staff",
+    label: "Stafi",
+    icon: "i-lucide-users",
+    items: [
+      { label: "Stafi", icon: "i-lucide-users", to: "/staff" },
+      { label: "Pushimet", icon: "i-lucide-calendar-days", to: "/leaves" },
+      {
+        label: "Kërkesa për pajisje",
+        icon: "i-lucide-laptop",
+        to: "/equipment",
+      },
+      {
+        label: "Raportet e stafit",
+        icon: "i-lucide-clipboard-check",
+        to: "/reports/team",
+      },
+    ],
+  },
+  {
+    key: "money",
+    label: "Financat",
+    icon: "i-lucide-wallet",
+    items: [
+      { label: "Financat", icon: "i-lucide-wallet", to: "/finance" },
+      { label: "Faturat", icon: "i-lucide-receipt", to: "/invoices" },
+    ],
+  },
+  {
+    key: "company",
+    label: "Kompania",
+    icon: "i-lucide-building-2",
+    items: [
+      { label: "Menaxhimi", icon: "i-lucide-gauge-circle", to: "/management" },
+      { label: "Strategjia", icon: "i-lucide-target", to: "/strategy" },
+      { label: "Roadmap", icon: "i-lucide-route", to: "/roadmap" },
+      { label: "Kapaciteti", icon: "i-lucide-gauge", to: "/capacity" },
+      { label: "Shitjet", icon: "i-lucide-handshake", to: "/commercial" },
+      { label: "Rreziqet", icon: "i-lucide-shield-alert", to: "/risks" },
+    ],
+  },
+  { label: "Raport ditor", icon: "i-lucide-clipboard-list", to: "/reports" },
+  { label: "Hyrje / Dalje", icon: "i-lucide-clock-3", to: "/attendance" },
+];
+const isGroup = (entry: Item | Group): entry is Group => "items" in entry;
+const menu = computed<(Item | Group)[]>(() =>
+  isOwner.value ? OWNER_MENU : navigation.value,
+);
+const groups = computed<Group[]>(() => menu.value.filter(isGroup));
+/** The narrow sidebar has no room for groups: every page is one icon. */
+const allItems = computed<Item[]>(() =>
+  menu.value.flatMap((entry) => (isGroup(entry) ? entry.items : [entry])),
+);
+
+// A group stays as the person left it, and opens by itself for the current page.
+const route = useRoute();
+const openGroups = ref<Record<string, boolean>>({});
+const STORAGE_KEY = "atomx-sidebar-groups";
+const inGroup = (group: Group) =>
+  group.items.some(
+    (item) =>
+      route.path === item.to ||
+      (item.to !== "/" && route.path.startsWith(`${item.to}/`)),
+  );
+function revealCurrent() {
+  for (const group of groups.value)
+    if (inGroup(group)) openGroups.value[group.key] = true;
+}
+function toggleGroup(key: string) {
+  openGroups.value[key] = !openGroups.value[key];
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(openGroups.value));
+  } catch {
+    // Storage blocked: the choice lasts until the page is reloaded.
+  }
+}
+watch([() => route.path, groups], revealCurrent);
+onMounted(() => {
+  try {
+    openGroups.value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "{}");
+  } catch {
+    openGroups.value = {};
+  }
+  revealCurrent();
+});
 
 async function loadRole() {
   const { data: authData } = await supabase.auth.getUser();
@@ -38,6 +171,27 @@ async function loadRole() {
     .eq("id", authData.user.id)
     .maybeSingle();
   role.value = data?.role || "user";
+
+  if (role.value !== "owner") {
+    // HR and employees see Shitjet only when RLS gives them at least one lead.
+    const leads = await supabase
+      .from("crm_leads")
+      .select("id", { count: "exact", head: true });
+    hasLeads.value = !leads.error && Boolean(leads.count);
+  }
+
+  if (role.value !== "owner") {
+    // RLS returns only the objectives this person owns or measures.
+    const objectives = await supabase
+      .from("objectives")
+      .select("id", { count: "exact", head: true });
+    hasObjectives.value = !objectives.error && Boolean(objectives.count);
+    // RLS returns only the risks assigned to this person.
+    const risks = await supabase
+      .from("risks")
+      .select("id", { count: "exact", head: true });
+    hasRisks.value = !risks.error && Boolean(risks.count);
+  }
 
   if (role.value === "user") {
     const { count } = await supabase
@@ -89,18 +243,58 @@ onMounted(loadRole);
     </template>
 
     <template #default="{ collapsed }">
-      <nav class="grid gap-1" aria-label="Navigimi kryesor">
-        <NuxtLink
-          v-for="item in navigation"
-          :key="item.to"
-          :to="item.to"
-          class="atomx-sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors"
-          active-class="atomx-sidebar-link-active"
-          :data-active="$route.path === item.to"
+      <nav class="grid min-w-0 grid-cols-1 gap-1" aria-label="Navigimi kryesor">
+        <template
+          v-for="entry in collapsed ? allItems : menu"
+          :key="isGroup(entry) ? entry.key : entry.to"
         >
-          <UIcon :name="item.icon" class="size-5 shrink-0" />
-          <span v-if="!collapsed" class="truncate">{{ item.label }}</span>
-        </NuxtLink>
+          <template v-if="isGroup(entry)">
+            <button
+              type="button"
+              class="atomx-sidebar-link flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors"
+              :aria-expanded="Boolean(openGroups[entry.key])"
+              @click="toggleGroup(entry.key)"
+            >
+              <UIcon :name="entry.icon" class="size-5 shrink-0" />
+              <span class="flex-1 text-left">{{ entry.label }}</span>
+              <UIcon
+                :name="
+                  openGroups[entry.key]
+                    ? 'i-lucide-chevron-up'
+                    : 'i-lucide-chevron-down'
+                "
+                class="size-4"
+              />
+            </button>
+            <div
+              v-if="openGroups[entry.key]"
+              class="atomx-sidebar-settings ml-3 grid min-w-0 grid-cols-1 gap-1 border-l pl-2"
+            >
+              <NuxtLink
+                v-for="item in entry.items"
+                :key="item.to"
+                :to="item.to"
+                class="atomx-sidebar-link flex items-center gap-2 rounded-lg px-2 py-2 text-sm transition-colors"
+                active-class="atomx-sidebar-link-active"
+                :data-active="$route.path === item.to"
+              >
+                <UIcon :name="item.icon" class="size-5 shrink-0" />
+                <span class="truncate">{{ item.label }}</span>
+              </NuxtLink>
+            </div>
+          </template>
+          <NuxtLink
+            v-else
+            :to="entry.to"
+            class="atomx-sidebar-link flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm transition-colors"
+            active-class="atomx-sidebar-link-active"
+            :data-active="$route.path === entry.to"
+            :aria-label="collapsed ? entry.label : undefined"
+          >
+            <UIcon :name="entry.icon" class="size-5 shrink-0" />
+            <span v-if="!collapsed" class="truncate">{{ entry.label }}</span>
+          </NuxtLink>
+        </template>
 
         <button
           type="button"

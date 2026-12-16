@@ -11,7 +11,17 @@ export default defineNuxtRouteMiddleware(async (to) => {
     .maybeSingle();
 
   const role = profile?.role || "user";
-  const managerOnlyRoutes = ["/staff", "/reports/team", "/leaves/calendar"];
+  const managerOnlyRoutes = [
+    "/staff",
+    "/reports/team",
+    "/leaves/calendar",
+    "/capacity",
+  ];
+
+  if (["/management", "/assistant"].includes(to.path) && role !== "owner")
+    return navigateTo("/");
+  if (/^\/(finance|invoices)(\/|$)/.test(to.path) && role !== "owner")
+    return navigateTo("/");
 
   if (
     managerOnlyRoutes.some(

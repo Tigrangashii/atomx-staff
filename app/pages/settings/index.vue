@@ -40,6 +40,7 @@ const uploading = ref(false);
 const savingCompany = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
+useFeedbackToast(successMessage, errorMessage);
 const selectedFile = ref<File | null>(null);
 const documentForm = reactive({ title: "", description: "" });
 const profileForm = reactive({ fullName: "", position: "", phone: "" });
@@ -276,19 +277,6 @@ onMounted(load);
         Menaxho detajet e profilit dhe dokumentet e kompanisë.
       </p>
     </div>
-    <UAlert
-      v-if="successMessage"
-      color="success"
-      variant="subtle"
-      :description="successMessage"
-    />
-    <UAlert
-      v-if="errorMessage"
-      color="error"
-      variant="subtle"
-      title="Gabim"
-      :description="errorMessage"
-    />
 
     <div v-if="activeTab === 'profile'">
       <UCard>
@@ -311,8 +299,8 @@ onMounted(load);
             <div>
               <p class="font-medium text-highlighted">Fotografia e profilit</p>
               <p class="mt-1 text-sm text-muted">
-                Nuk ka mundësi të ndryshosh foton e profilit. Ajo
-                mund të ndryshohet nga paneli i menaxhimit të stafit.
+                Nuk ka mundësi të ndryshosh foton e profilit. Ajo mund të
+                ndryshohet nga paneli i menaxhimit të stafit.
               </p>
             </div>
           </div>

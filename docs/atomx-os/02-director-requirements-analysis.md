@@ -1,0 +1,9 @@
+# Analiza e kërkesave dhe gjurmueshmëria
+Burimi i lexuar: dokumenti origjinal i bashkëngjitur `a2816e0a-79e0-4f20-99eb-fb25bf42c759/Pasted text.txt`. Burimi është tekst pa numërim të ekspozuar të 26 seksioneve; identifikuesit më poshtë janë blloqe tematike, jo numra të pretenduar të dokumentit. Urdhri i vjetër për zbatim autonom është pezulluar.
+- S01 Audit, ruajtje e funksioneve, arkitekturë progresive → A; S02 zinxhiri qëllim→rezultat → F01–05, F11.
+- S03 Objektiva/KR → F01; S04 shtatë klasifikime dhe shabllone → F02; S05 lifecycle produkti → F03; S06 lifecycle klienti → F03/F08; S07 roadmap → F04; S08 task engine → F05.
+- S09 Kapaciteti dhe kosto konfidenciale → F06/F08; S10 workspace individual → F07; S11 financë menaxheriale → F08; S12 simulim → F09.
+- S13 Komercial dhe kufij integrimesh → F10/F14; S14 dashboard → F11; S15 risk/vendime → F12; S16 AI → F13; S17 integrime → F14.
+- S18 UX/search/command palette → F11 + konventat ndër-funksionale; S19 autorizim/audit → A dhe çdo feature; S20 fazat → roadmap; S21 testet → acceptance; S22 status/vendime → metodologjia; S23 ekzekutimi → portat e miratimit; S24 raporti → dorëzimi; S25 vizioni operativ → master; S26 nisja → vetëm planifikim.
+**Detyrueshme:** ruaj rrjedhat/URL-të; të dhëna reale, jo mock; progres nga KR, jo nga task counts; audit dhe leje në backend/DB. **Konfigurueshme:** shabllonet, kriteret, synimet, skenarët, tregjet, monedha dhe metodat e alokimit. **Me kusht:** kontributet e punëdhënësit, Jira, drag-and-drop, objektivat individuale dhe integrimet me kredenciale. **Më vonë:** AI pas themeleve të besueshme. Zvicra, Framic dhe 1,000 klientë janë shembuj, jo konfigurime fillestare.
+Vendime menaxheriale: pronësia dhe miratimi i KR; shikueshmëria e strategjisë/kostove; burimet e FX dhe njohja e të ardhurave; kalendari i punës; autoriteti i integrimeve dhe kufijtë e AI.

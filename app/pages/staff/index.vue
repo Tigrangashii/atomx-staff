@@ -33,6 +33,7 @@ const memberToDelete = ref<StaffMember | null>(null);
 const deleting = ref(false);
 const errorMessage = ref("");
 const successMessage = ref("");
+useFeedbackToast(successMessage, errorMessage);
 const searchTerm = ref("");
 const statusFilter = ref("all");
 const roleFilter = ref("all");
@@ -314,20 +315,6 @@ onMounted(loadStaff);
       />
     </HrPageHeader>
 
-    <UAlert
-      v-if="successMessage"
-      color="success"
-      variant="subtle"
-      :description="successMessage"
-    />
-    <UAlert
-      v-if="errorMessage"
-      color="error"
-      variant="subtle"
-      title="Gabim"
-      :description="errorMessage"
-    />
-
     <div
       class="hr-filter-panel flex flex-wrap items-center gap-3 border border-default bg-default p-3 sm:p-4"
     >
@@ -543,12 +530,6 @@ onMounted(loadStaff);
     >
       <template #body>
         <form class="space-y-4" @submit.prevent="inviteStaff">
-          <UAlert
-            v-if="errorMessage"
-            color="error"
-            variant="subtle"
-            :description="errorMessage"
-          />
           <UFormField
             label="Fotografia e stafit"
             description="Opsionale · JPG, PNG ose WebP · maksimumi 2MB"
